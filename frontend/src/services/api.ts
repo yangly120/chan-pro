@@ -220,6 +220,41 @@ export const api = {
     req<{ ok: boolean; analysis: any; price: number; pct_chg: number; industry: string; daily_tag: string; sector_tag: string; tech_score: number | null; score_detail: string; error?: string }>(
       `/api/kline/${encodeURIComponent(code)}?period=${period}&cost_price=${costPrice}&is_index=${isIndex}`
     ),
+  runStockBacktest: (code: string, period: 'm30' | 'm15' | 'day', mode: 'buy23' | 'high_win' | 'all' = 'buy23', isIndex = false) =>
+    req<{
+      ok: boolean;
+      error?: string;
+      range?: string;
+      bars_tested?: number;
+      summary?: {
+        total: number;
+        wins: number;
+        losses: number;
+        win_rate: number;
+        strategy_return_pct: number;
+        buy_hold_pct: number;
+        avg_pnl_pct: number;
+        avg_win_pct: number;
+        avg_loss_pct: number;
+        profit_loss_ratio: number;
+        max_drawdown_pct: number;
+        avg_hold_days: number;
+      };
+      trades?: Array<{
+        buy_date: string;
+        buy_full_date: string;
+        sell_date: string;
+        sell_full_date: string;
+        buy_price: number;
+        sell_price: number;
+        pnl_pct: number;
+        hold_days: number;
+        buy_signal: string;
+        sell_signal: string;
+        high_win: boolean;
+        is_open: boolean;
+      }>;
+    }>(`/api/backtest/${encodeURIComponent(code)}?period=${period}&mode=${mode}&is_index=${isIndex}`),
   exportBackupJson: () => req<Record<string, unknown>>('/api/export'),
   logout: async () => {
     try {

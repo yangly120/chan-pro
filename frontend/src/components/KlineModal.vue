@@ -74,6 +74,19 @@
             {{ inHold ? '✓ 已持仓' : '+ 持仓' }}
           </button>
           <button
+            v-if="stock"
+            @click="toggleBacktest"
+            :disabled="btLoading"
+            :class="[
+              'px-2 sm:px-2.5 py-1 text-xs font-bold rounded-md border transition shrink-0',
+              btActive
+                ? 'bg-amber-500 border-amber-500 text-white shadow-sm'
+                : 'bg-white dark:bg-slate-800 border-[#e2e8f0] dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50',
+            ]"
+          >
+            {{ btLoading ? '回测中…' : btActive ? '📊 退出回测' : '📊 历史回测' }}
+          </button>
+          <button
             v-if="!isIndex && stock"
             @click="$emit('ai-diagnose', { code: stock.code, name: stock.name, industry: stock.industry || '', cost_price: stock.cost_price || 0, livePrice, livePct, dailyTag, sectorTag, techScore })"
             class="px-2 sm:px-2.5 py-1 text-xs font-bold rounded-md bg-gradient-to-r from-[#7c3aed] to-[#2563eb] text-white hover:opacity-90 transition shrink-0"
@@ -118,6 +131,77 @@
           <span class="text-slate-300">|</span>
           <span>KDJ-J: <strong class="text-[#7c3aed]">{{ Number(analysis.kdj_j).toFixed(1) }}</strong></span>
         </template>
+      </div>
+
+      <!-- Historical Backtest Summary Strip (Shown when btActive) -->
+      <div
+        v-if="btActive"
+        class="mb-2 px-2.5 sm:px-3 py-2 rounded-lg border text-[11px] sm:text-xs shrink-0 space-y-1.5"
+        :class="dark ? 'bg-slate-900/90 border-amber-800/60 text-slate-200' : 'bg-amber-50/70 border-amber-200 text-slate-700'"
+      >
+        <div class="flex items-center justify-between gap-2 flex-wrap">
+          <div class="flex items-center gap-1.5 flex-wrap">
+            <span class="font-bold text-amber-700 dark:text-amber-400">📊 V3.1 历史回测</span>
+            <div class="inline-flex rounded-md border border-amber-300/80 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-800">
+              <button
+                v-for="m in btModes"
+                :key="m.id"
+                @click="switchBtMode(m.id)"
+                :class="['px-2 py-0.5 text-[11px] font-semibold transition', btMode === m.id ? 'bg-amber-500 text-white' : 'text-slate-600 dark:text-slate-300 hover:bg-amber-50 dark:hover:bg-slate-700']"
+              >{{ m.label }}</button>
+            </div>
+            <span v-if="btResult?.range" class="text-[10px] text-slate-500 dark:text-slate-400 num-tabular">{{ btResult.range }} ({{ btResult.bars_tested }}根K线)</span>
+          </div>
+          <div class="flex items-center gap-2">
+            <button
+              v-if="btResult?.trades?.length"
+              @click="btShowList = !btShowList"
+              class="px-2 py-0.5 rounded bg-white dark:bg-slate-800 border border-amber-300 dark:border-slate-600 text-[11px] font-semibold text-amber-800 dark:text-amber-300 hover:bg-amber-100/50"
+            >
+              {{ btShowList ? '收起明细 ▲' : `查看 ${btResult.trades.length} 笔明细 ▼` }}
+            </button>
+          </div>
+        </div>
+
+        <div v-if="btLoading" class="text-slate-500 dark:text-slate-400">正在逐根 K 线回放缠论中枢与 V3.1 买卖点（严格无未来函数）...</div>
+        <div v-else-if="btError" class="text-rose-600 dark:text-rose-400">{{ btError }}</div>
+        <div v-else-if="btResult?.summary" class="flex items-center gap-x-3 gap-y-1 flex-wrap num-tabular">
+          <span>信号数: <strong>{{ btResult.summary.total }} 笔</strong> (盈{{ btResult.summary.wins }}/亏{{ btResult.summary.losses }})</span>
+          <span>胜率: <strong :class="btResult.summary.win_rate >= 50 ? 'text-up' : 'text-down'">{{ btResult.summary.win_rate }}%</strong></span>
+          <span>策略收益: <strong :class="btResult.summary.strategy_return_pct >= 0 ? 'text-up' : 'text-down'">{{ fmtPct(btResult.summary.strategy_return_pct) }}</strong></span>
+          <span>同期持股: <strong :class="btResult.summary.buy_hold_pct >= 0 ? 'text-up' : 'text-down'">{{ fmtPct(btResult.summary.buy_hold_pct) }}</strong></span>
+          <span>盈亏比: <strong>{{ btResult.summary.profit_loss_ratio >= 99 ? '∞' : btResult.summary.profit_loss_ratio }}</strong></span>
+          <span>最大回撤: <strong class="text-down">-{{ btResult.summary.max_drawdown_pct }}%</strong></span>
+          <span>均持: <strong>{{ btResult.summary.avg_hold_days }}天</strong></span>
+        </div>
+
+        <!-- Expandable Backtest Trade List -->
+        <div v-if="btShowList && btResult?.trades?.length" class="max-h-36 overflow-y-auto rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-900">
+          <table class="w-full text-left border-collapse text-[11px] num-tabular">
+            <thead>
+              <tr class="bg-slate-50 dark:bg-slate-800 text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-700">
+                <th class="py-1 px-2">#</th>
+                <th class="py-1 px-2">买入 → 卖出</th>
+                <th class="py-1 px-2">买价 → 卖价</th>
+                <th class="py-1 px-2">买点信号</th>
+                <th class="py-1 px-2">卖出触发</th>
+                <th class="py-1 px-2 text-right">盈亏%</th>
+                <th class="py-1 px-2 text-right">持有</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+              <tr v-for="(tr, i) in btResult.trades" :key="i">
+                <td class="py-1 px-2 text-slate-400">{{ i + 1 }}</td>
+                <td class="py-1 px-2 whitespace-nowrap">{{ tr.buy_date }} → {{ tr.sell_date }}</td>
+                <td class="py-1 px-2 whitespace-nowrap">{{ tr.buy_price.toFixed(2) }} → {{ tr.sell_price.toFixed(2) }}</td>
+                <td class="py-1 px-2 whitespace-nowrap text-blue-600 dark:text-blue-400">{{ tr.buy_signal }}</td>
+                <td class="py-1 px-2 whitespace-nowrap">{{ tr.sell_signal }}</td>
+                <td class="py-1 px-2 text-right font-bold" :class="tr.pnl_pct >= 0 ? 'text-up' : 'text-down'">{{ fmtPct(tr.pnl_pct) }}</td>
+                <td class="py-1 px-2 text-right text-slate-500">{{ tr.hold_days }}天</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
       </div>
 
       <!-- ECharts 3-Panel Canvas (K-Line + BOLL + Orange Bi + Zhongshu | MACD | KDJ + Slider) -->
@@ -182,6 +266,58 @@ const livePct = ref<number>(0);
 const isIndex = ref(false);
 let chartInst: echarts.ECharts | null = null;
 
+// Historical Backtest State
+const btModes = [
+  { id: 'buy23' as const, label: '三买/二买' },
+  { id: 'high_win' as const, label: '🏆高胜率' },
+  { id: 'all' as const, label: '全部买点' },
+];
+const btActive = ref(false);
+const btLoading = ref(false);
+const btError = ref('');
+const btMode = ref<'buy23' | 'high_win' | 'all'>('buy23');
+const btResult = ref<any>(null);
+const btShowList = ref(false);
+
+async function runBacktest() {
+  if (!props.stock) return;
+  btLoading.value = true;
+  btError.value = '';
+  try {
+    const res = await api.runStockBacktest(props.stock.code, curPeriod.value, btMode.value, isIndex.value);
+    if (!res.ok) {
+      btError.value = res.error || '回测失败';
+      btResult.value = null;
+    } else {
+      btResult.value = res;
+    }
+  } catch (e) {
+    btError.value = e instanceof Error ? e.message : String(e);
+    btResult.value = null;
+  } finally {
+    btLoading.value = false;
+  }
+  await loadAndRender(true);
+}
+
+async function toggleBacktest() {
+  if (btActive.value) {
+    btActive.value = false;
+    btResult.value = null;
+    btShowList.value = false;
+    await loadAndRender(true);
+  } else {
+    btActive.value = true;
+    await runBacktest();
+  }
+}
+
+async function switchBtMode(m: 'buy23' | 'high_win' | 'all') {
+  if (btMode.value === m) return;
+  btMode.value = m;
+  await runBacktest();
+}
+
 function disposeChart() {
   if (chartInst) {
     chartInst.dispose();
@@ -198,7 +334,7 @@ function toggleModalFullscreen() {
   nextTick(() => setTimeout(handleResize, 60));
 }
 
-async function loadAndRender() {
+async function loadAndRender(_skipBtReset = false) {
   if (!props.visible || !props.stock) return;
   loading.value = true;
   errMsg.value = '';
@@ -284,42 +420,80 @@ async function loadAndRender() {
       });
     }
 
-    // Trade B/S markers & connecting arrow
+    // Trade B/S markers & connecting arrow (real trades OR historical backtest replay)
     const markPoints: any[] = [];
-    const tradesForStock = props.tradeOverlay
-      ? [props.tradeOverlay]
-      : (props.allTrades || []).filter((t) => t.code === code);
+    if (btActive.value && Array.isArray(btResult.value?.trades)) {
+      for (const tr of btResult.value.trades) {
+        const bIdx = dates.indexOf(tr.buy_date);
+        const sIdx = dates.indexOf(tr.sell_date);
+        if (bIdx >= 0) {
+          markPoints.push({
+            name: tr.buy_signal || '买',
+            coord: [dates[bIdx], tr.buy_price],
+            value: 'B',
+            symbol: 'pin',
+            symbolSize: 30,
+            itemStyle: { color: '#dc2626' },
+            label: { color: '#fff', fontWeight: 'bold', fontSize: 10 },
+          });
+        }
+        if (sIdx >= 0 && !tr.is_open) {
+          markPoints.push({
+            name: `${tr.sell_signal} (${fmtPct(tr.pnl_pct)})`,
+            coord: [dates[sIdx], tr.sell_price],
+            value: 'S',
+            symbol: 'pin',
+            symbolSize: 30,
+            itemStyle: { color: '#059669' },
+            label: { color: '#fff', fontWeight: 'bold', fontSize: 10 },
+          });
+        }
+        if (bIdx >= 0 && sIdx >= 0) {
+          markLines.push([
+            {
+              coord: [dates[bIdx], tr.buy_price],
+              lineStyle: { color: tr.pnl_pct >= 0 ? '#dc2626' : '#059669', width: 2, type: tr.is_open ? 'dashed' : 'solid' },
+            },
+            { coord: [dates[sIdx], tr.sell_price] },
+          ]);
+        }
+      }
+    } else {
+      const tradesForStock = props.tradeOverlay
+        ? [props.tradeOverlay]
+        : (props.allTrades || []).filter((t) => t.code === code);
 
-    for (const tr of tradesForStock) {
-      const bIdx = matchTradeBarIndex(fullDates, tr.buy_date);
-      const sIdx = matchTradeBarIndex(fullDates, tr.sell_date);
-      if (bIdx >= 0 && tr.buy_price > 0) {
-        markPoints.push({
-          name: '买',
-          coord: [dates[bIdx], tr.buy_price],
-          value: 'B',
-          symbol: 'pin',
-          symbolSize: 32,
-          itemStyle: { color: '#dc2626' },
-          label: { color: '#fff', fontWeight: 'bold', fontSize: 11 },
-        });
-      }
-      if (sIdx >= 0 && tr.sell_price > 0) {
-        markPoints.push({
-          name: '卖',
-          coord: [dates[sIdx], tr.sell_price],
-          value: 'S',
-          symbol: 'pin',
-          symbolSize: 32,
-          itemStyle: { color: '#059669' },
-          label: { color: '#fff', fontWeight: 'bold', fontSize: 11 },
-        });
-      }
-      if (bIdx >= 0 && sIdx >= 0 && tr.buy_price > 0 && tr.sell_price > 0) {
-        markLines.push([
-          { coord: [dates[bIdx], tr.buy_price], lineStyle: { color: tr.pnl_pct >= 0 ? '#dc2626' : '#059669', width: 2, type: 'solid' } },
-          { coord: [dates[sIdx], tr.sell_price] },
-        ]);
+      for (const tr of tradesForStock) {
+        const bIdx = matchTradeBarIndex(fullDates, tr.buy_date);
+        const sIdx = matchTradeBarIndex(fullDates, tr.sell_date);
+        if (bIdx >= 0 && tr.buy_price > 0) {
+          markPoints.push({
+            name: '买',
+            coord: [dates[bIdx], tr.buy_price],
+            value: 'B',
+            symbol: 'pin',
+            symbolSize: 32,
+            itemStyle: { color: '#dc2626' },
+            label: { color: '#fff', fontWeight: 'bold', fontSize: 11 },
+          });
+        }
+        if (sIdx >= 0 && tr.sell_price > 0) {
+          markPoints.push({
+            name: '卖',
+            coord: [dates[sIdx], tr.sell_price],
+            value: 'S',
+            symbol: 'pin',
+            symbolSize: 32,
+            itemStyle: { color: '#059669' },
+            label: { color: '#fff', fontWeight: 'bold', fontSize: 11 },
+          });
+        }
+        if (bIdx >= 0 && sIdx >= 0 && tr.buy_price > 0 && tr.sell_price > 0) {
+          markLines.push([
+            { coord: [dates[bIdx], tr.buy_price], lineStyle: { color: tr.pnl_pct >= 0 ? '#dc2626' : '#059669', width: 2, type: 'solid' } },
+            { coord: [dates[sIdx], tr.sell_price] },
+          ]);
+        }
       }
     }
 
@@ -327,7 +501,7 @@ async function loadAndRender() {
       ? c.stroke_points.filter((p: any) => Array.isArray(p) && p.length >= 2 && Number.isFinite(Number(p[1])))
       : [];
 
-    const zoomStart = 68;
+    const zoomStart = btActive.value ? 18 : 68;
     const isDarkMode = Boolean(props.dark);
     const bgCanvas = isDarkMode ? '#0b1120' : '#ffffff';
     const bgSub = isDarkMode ? '#0f172a' : '#f8fafc';
@@ -463,7 +637,11 @@ async function loadAndRender() {
 
 function switchPeriod(p: 'm30' | 'm15' | 'day') {
   curPeriod.value = p;
-  loadAndRender();
+  if (btActive.value) {
+    runBacktest();
+  } else {
+    loadAndRender();
+  }
 }
 
 let pushedHistory = false;
@@ -506,6 +684,10 @@ watch(
     if (vis) {
       document.documentElement.style.overflow = 'hidden';
       curPeriod.value = props.tradeOverlay ? 'day' : props.defaultPeriod || 'm30';
+      btActive.value = false;
+      btResult.value = null;
+      btShowList.value = false;
+      btError.value = '';
       loadAndRender();
       if (!wasVis) {
         if (!pushedHistory) {

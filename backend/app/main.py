@@ -13,6 +13,7 @@ from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .ai import list_available_models, run_ai_analysis, save_ai_config
+from .backtest import run_stock_backtest
 from .auth import (
     LOCK_HTML,
     MAX_LOGIN_FAILS,
@@ -475,6 +476,21 @@ async def api_ai_job(job_id: str, request: Request):
     if not job:
         return JSONResponse({"status": "error", "error": "任务已过期，请点击重算"}, status_code=404)
     return {k: v for k, v in job.items() if k != "_ts"}
+
+
+@app.get("/api/backtest/{code}")
+async def api_backtest(
+    code: str,
+    request: Request,
+    period: str = "m30",
+    mode: str = "buy23",
+    is_index: bool = False,
+):
+    if not is_authenticated(request):
+        return _unauth_json()
+    p = period if period in ("day", "m30", "m15") else "m30"
+    m = mode if mode in ("buy23", "high_win", "all") else "buy23"
+    return await run_stock_backtest(code, p, m, is_index)
 
 
 @app.get("/api/market/overview")

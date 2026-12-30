@@ -716,6 +716,7 @@
         <JournalPanel
           v-if="activeTab === 'journal'"
           :trades="trades"
+          :dark="isDark"
           @save-trade="handleSaveTrade"
           @delete-trade="handleDeleteTrade"
           @open-kline="openTradeKline"

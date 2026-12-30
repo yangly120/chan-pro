@@ -49,6 +49,74 @@
       </div>
     </div>
 
+    <!-- Analytics Dashboard: Equity Curve + Signal Win-Rate Diagnostics -->
+    <div v-if="trades.length" class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <!-- Left: ECharts Cumulative Equity Curve -->
+      <div class="lg:col-span-7 bg-white dark:bg-[#0f172a] rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark flex flex-col">
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <div>
+            <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100">📈 账户累计收益曲线</h3>
+            <p class="text-[11px] text-slate-400">按平仓时间先后累计，悬停查看每笔交易贡献</p>
+          </div>
+          <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-semibold">
+            <button
+              @click="curveMode = 'amt'"
+              :class="['px-2.5 py-1 rounded-md transition', curveMode === 'amt' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm' : 'text-slate-500 dark:text-slate-400']"
+            >累计金额(元)</button>
+            <button
+              @click="curveMode = 'pct'"
+              :class="['px-2.5 py-1 rounded-md transition', curveMode === 'pct' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm' : 'text-slate-500 dark:text-slate-400']"
+            >累计复利(%)</button>
+          </div>
+        </div>
+        <div ref="equityEl" class="w-full h-[210px] sm:h-[230px]"></div>
+      </div>
+
+      <!-- Right: Signal / Exit Reason Win-Rate Diagnosis -->
+      <div class="lg:col-span-5 bg-white dark:bg-[#0f172a] rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div>
+              <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100">🎯 分信号 / 卖出原因胜率诊断</h3>
+              <p class="text-[11px] text-slate-400">识别最赚钱与最亏钱的执行动作</p>
+            </div>
+            <span class="text-[11px] text-slate-400 num-tabular">均持 {{ stats.avgHoldDays }} 天</span>
+          </div>
+
+          <div class="space-y-2 max-h-[195px] overflow-y-auto pr-1">
+            <div
+              v-for="row in signalBreakdown"
+              :key="row.label"
+              class="p-2 rounded-xl bg-slate-50/80 dark:bg-slate-800/60 border border-slate-100 dark:border-slate-700/60 text-xs"
+            >
+              <div class="flex items-center justify-between gap-2">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="font-bold text-slate-800 dark:text-slate-100 truncate">{{ row.label }}</span>
+                  <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-slate-200/70 dark:bg-slate-700 text-slate-600 dark:text-slate-300 num-tabular shrink-0">{{ row.count }}笔</span>
+                </div>
+                <div class="flex items-center gap-2 num-tabular shrink-0">
+                  <span class="font-bold" :class="row.avgPct >= 0 ? 'text-up' : 'text-down'">均 {{ fmtPct(row.avgPct) }}</span>
+                  <span class="text-[11px] font-semibold" :class="row.totalAmt >= 0 ? 'text-up' : 'text-down'">{{ fmtAmt(row.totalAmt) }}元</span>
+                </div>
+              </div>
+              <div class="mt-1.5 flex items-center gap-2">
+                <div class="flex-1 h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden">
+                  <div
+                    class="h-full rounded-full transition-all"
+                    :class="row.winRate >= 50 ? 'bg-rose-500' : 'bg-emerald-500'"
+                    :style="{ width: `${Math.max(4, row.winRate)}%` }"
+                  ></div>
+                </div>
+                <span class="text-[10px] font-semibold num-tabular text-slate-500 dark:text-slate-400 w-24 text-right">
+                  胜率 {{ row.winRate.toFixed(0) }}% · 持{{ row.avgHold }}天
+                </span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Inline Quick Trade Backfill Bar (Clean 2-col grid on mobile, inline flex on desktop) -->
     <div class="bg-white rounded-xl p-3 border border-[#e2e8f0] space-y-2">
       <div class="grid grid-cols-2 sm:flex sm:items-center gap-1.5 sm:flex-wrap text-xs">
@@ -277,13 +345,14 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
+import * as echarts from 'echarts';
 import { api, type TradeRecord } from '../services/api';
 import { calcTradingDays, fmtAmt, fmtPct, getBoardTag, todayStr } from '../utils/chan';
 
 const SELL_REASONS = ['顶背驰止盈', '峰值回撤止盈', '-8%硬止损', '破中枢止损', '3日未盈换股', '手动止盈', '手动止损', '调仓换股'];
 
-const props = defineProps<{ trades: TradeRecord[] }>();
+const props = defineProps<{ trades: TradeRecord[]; dark?: boolean }>();
 const emit = defineEmits<{
   (e: 'save-trade', t: Partial<TradeRecord>): void;
   (e: 'delete-trade', id: string): void;
@@ -341,12 +410,12 @@ async function submitQuickTrade() {
   let name = quick.name;
   let industry = quick.industry;
   if (!/^\d{6}$/.test(code) || !name) {
-    const eng = getChanEngine() as any;
-    const hits = (await eng?.searchStocks?.(code, 1)) || [];
-    if (hits[0]) {
-      code = hits[0].code;
-      name = hits[0].name;
-      industry = hits[0].ind || '';
+    const res = await api.searchStocks(code, 1).catch(() => ({ items: [] }));
+    const hit = res.items?.[0];
+    if (hit) {
+      code = hit.code;
+      name = hit.name;
+      industry = hit.ind || '';
     }
   }
   emit('save-trade', {
@@ -401,6 +470,8 @@ const stats = computed(() => {
   const sortedByPct = [...list].sort((a, b) => b.pnl_pct - a.pnl_pct);
   const best = sortedByPct[0] || null;
   const worst = sortedByPct.length ? sortedByPct[sortedByPct.length - 1] : null;
+  const holdDaysArr = list.map((t) => calcTradingDays(t.buy_date, t.sell_date) || 1);
+  const avgHoldDays = total ? (holdDaysArr.reduce((s, d) => s + d, 0) / total).toFixed(1) : '--';
   return {
     total,
     wins: wins.length,
@@ -412,9 +483,145 @@ const stats = computed(() => {
     avgWin,
     avgLoss,
     rr,
+    avgHoldDays,
     best,
     worst,
   };
+});
+
+// Signal / Exit Reason Win-Rate Breakdown
+const signalBreakdown = computed(() => {
+  const groups = new Map<string, TradeRecord[]>();
+  for (const t of props.trades) {
+    const key = (t.sell_signal || t.buy_signal || '未分类').trim() || '未分类';
+    const arr = groups.get(key) || [];
+    arr.push(t);
+    groups.set(key, arr);
+  }
+  return [...groups.entries()]
+    .map(([label, arr]) => {
+      const count = arr.length;
+      const wins = arr.filter((x) => x.pnl_pct > 0).length;
+      const avgPct = arr.reduce((s, x) => s + (Number(x.pnl_pct) || 0), 0) / count;
+      const totalAmt = arr.reduce((s, x) => s + (Number(x.pnl_amount) || 0), 0);
+      const avgHold = (arr.reduce((s, x) => s + (calcTradingDays(x.buy_date, x.sell_date) || 1), 0) / count).toFixed(1);
+      return { label, count, winRate: (wins / count) * 100, avgPct, totalAmt, avgHold };
+    })
+    .sort((a, b) => b.totalAmt - a.totalAmt);
+});
+
+// ECharts Cumulative Equity Curve
+const equityEl = ref<HTMLElement | null>(null);
+const curveMode = ref<'amt' | 'pct'>('amt');
+let equityChart: echarts.ECharts | null = null;
+
+function renderEquityChart() {
+  if (!equityEl.value || !props.trades.length) {
+    if (equityChart) { equityChart.dispose(); equityChart = null; }
+    return;
+  }
+  const ordered = [...props.trades].sort((a, b) => String(a.sell_date || '').localeCompare(String(b.sell_date || '')));
+  const labels: string[] = ['初始'];
+  const values: number[] = [0];
+  const metas: Array<TradeRecord | null> = [null];
+  let cumAmt = 0;
+  let eq = 1.0;
+
+  for (const t of ordered) {
+    cumAmt += Number(t.pnl_amount) || 0;
+    eq *= 1 + (Number(t.pnl_pct) || 0) / 100;
+    labels.push(`${String(t.sell_date || '').slice(5)} ${t.name}`);
+    values.push(curveMode.value === 'amt' ? Number(cumAmt.toFixed(0)) : Number(((eq - 1) * 100).toFixed(2)));
+    metas.push(t);
+  }
+
+  if (!equityChart) equityChart = echarts.init(equityEl.value);
+  const isDark = Boolean(props.dark);
+  const finalVal = values[values.length - 1] ?? 0;
+  const lineCol = finalVal >= 0 ? (isDark ? '#f87171' : '#dc2626') : (isDark ? '#34d399' : '#059669');
+  const areaTop = finalVal >= 0 ? 'rgba(220,38,38,0.22)' : 'rgba(5,150,105,0.22)';
+  const areaBot = finalVal >= 0 ? 'rgba(220,38,38,0.01)' : 'rgba(5,150,105,0.01)';
+  const textCol = isDark ? '#94a3b8' : '#64748b';
+  const splitCol = isDark ? '#1e293b' : '#f1f5f9';
+
+  equityChart.setOption({
+    animation: true,
+    grid: { left: 54, right: 16, top: 14, bottom: 26 },
+    tooltip: {
+      trigger: 'axis',
+      backgroundColor: isDark ? 'rgba(15,23,42,0.96)' : 'rgba(255,255,255,0.96)',
+      borderColor: isDark ? '#334155' : '#e2e8f0',
+      textStyle: { color: isDark ? '#f1f5f9' : '#0f172a', fontSize: 12 },
+      formatter(params: any) {
+        const pt = Array.isArray(params) ? params[0] : params;
+        const idx = pt?.dataIndex ?? 0;
+        const tr = metas[idx];
+        const valStr = curveMode.value === 'amt' ? `¥${fmtAmt(pt.value)}` : fmtPct(pt.value);
+        if (!tr) return `<div><strong>初始基准</strong></div><div>累计：<strong>${valStr}</strong></div>`;
+        return (
+          `<div style="font-weight:700;margin-bottom:3px;">${tr.name} (${tr.code}) · ${tr.sell_date}</div>` +
+          `<div>单笔盈亏：<strong style="color:${tr.pnl_pct >= 0 ? '#dc2626' : '#059669'}">${fmtPct(tr.pnl_pct)} (${fmtAmt(tr.pnl_amount)}元)</strong></div>` +
+          `<div>累计${curveMode.value === 'amt' ? '净盈亏' : '复利'}：<strong>${valStr}</strong></div>`
+        );
+      },
+    },
+    xAxis: {
+      type: 'category',
+      data: labels,
+      boundaryGap: false,
+      axisLine: { lineStyle: { color: splitCol } },
+      axisLabel: { color: textCol, fontSize: 10, formatter: (v: string) => (v.length > 8 ? v.slice(0, 8) : v) },
+    },
+    yAxis: {
+      type: 'value',
+      splitLine: { lineStyle: { color: splitCol, type: 'dashed' } },
+      axisLabel: { color: textCol, fontSize: 10, formatter: (v: number) => (curveMode.value === 'amt' ? `¥${v}` : `${v}%`) },
+    },
+    series: [
+      {
+        type: 'line',
+        data: values,
+        smooth: 0.25,
+        symbol: 'circle',
+        symbolSize: 6,
+        lineStyle: { color: lineCol, width: 2.2 },
+        itemStyle: { color: lineCol },
+        areaStyle: {
+          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            { offset: 0, color: areaTop },
+            { offset: 1, color: areaBot },
+          ]),
+        },
+        markLine: {
+          silent: true,
+          symbol: 'none',
+          lineStyle: { color: textCol, type: 'dashed', width: 1, opacity: 0.5 },
+          data: [{ yAxis: 0 }],
+          label: { show: false },
+        },
+      },
+    ],
+  });
+}
+
+function handleEquityResize() {
+  if (equityChart) equityChart.resize();
+}
+
+watch(
+  () => [props.trades, curveMode.value, props.dark],
+  () => nextTick(renderEquityChart),
+  { deep: true }
+);
+
+onMounted(() => {
+  window.addEventListener('resize', handleEquityResize);
+  nextTick(renderEquityChart);
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener('resize', handleEquityResize);
+  if (equityChart) { equityChart.dispose(); equityChart = null; }
 });
 
 const showModal = ref(false);
