@@ -436,13 +436,11 @@ async function loadAndRender(_skipBtReset = false, customZoom?: { start: number;
         const isLatest = box.is_latest !== false;
         markAreas.push([
           {
-            name: isLatest ? `最新中枢 [${box.zd}~${box.zg}]` : `历史中枢${box.index || ''}`,
+            name: isLatest ? `最新中枢 [${box.zd}~${box.zg}]` : `中枢${box.index || ''} [${box.zd}~${box.zg}]`,
             yAxis: box.zd,
             xAxis: box.start_date,
-            itemStyle: isLatest
-              ? { color: 'rgba(37,99,235,0.12)', borderColor: '#2563eb', borderWidth: 1.5, borderType: 'dashed' }
-              : { color: 'rgba(148,163,184,0.10)', borderColor: '#94a3b8', borderWidth: 1, borderType: 'dashed' },
-            label: { show: isLatest, position: 'insideTopLeft', color: '#1d4ed8', fontSize: 10, fontWeight: 'bold' },
+            itemStyle: { color: 'rgba(37,99,235,0.12)', borderColor: '#2563eb', borderWidth: 1.5, borderType: 'dashed' },
+            label: { show: true, position: 'insideTopLeft', color: '#1d4ed8', fontSize: 10, fontWeight: 'bold' },
           },
           { yAxis: box.zg, xAxis: box.end_date },
         ]);
