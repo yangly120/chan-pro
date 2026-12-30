@@ -278,8 +278,8 @@
                     </div>
                     <div class="text-[11px] num-tabular text-slate-400 mt-0.5">{{ h.code }}<span v-if="h.shares"> · {{ h.shares }}股</span></div>
                   </td>
-                  <td class="py-3 px-3.5 whitespace-nowrap">
-                    <div class="inline-flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
+                  <td class="py-2.5 px-3 max-w-[300px]">
+                    <div class="flex items-center gap-1 flex-wrap">
                       <span v-if="h.sig?.sell_badge" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap', sellBadgeClass(h.sig.sell_level)]">
                         {{ h.sig.sell_badge }}
                       </span>
@@ -473,8 +473,8 @@
                     </div>
                     <div class="text-[11px] font-mono text-slate-400">{{ w.code }}</div>
                   </td>
-                  <td class="py-2.5 px-3 whitespace-nowrap">
-                    <div class="inline-flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
+                  <td class="py-2.5 px-3 max-w-[300px]">
+                    <div class="flex items-center gap-1 flex-wrap">
                       <span v-if="w.sig?.buy_type" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', buyTagClass(w.sig.buy_type)]">{{ w.sig.buy_type }}·{{ w.sig.buy_strength }}</span>
                       <span v-else-if="w.sig?.sell_badge" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', sellBadgeClass(w.sig.sell_level)]">{{ watchStatusLabel(w.sig.sell_badge) }}</span>
                       <span v-if="w.sig?.high_win_buy" class="px-2 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
@@ -640,8 +640,8 @@
                     </div>
                     <div class="text-[11px] font-mono text-slate-400">{{ s.code }}</div>
                   </td>
-                  <td class="py-2.5 px-3 whitespace-nowrap">
-                    <div class="inline-flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
+                  <td class="py-2.5 px-3 max-w-[300px]">
+                    <div class="flex items-center gap-1 flex-wrap">
                       <span :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', buyTagClass(s.buy_type)]">{{ s.buy_type }}·{{ s.buy_strength }}</span>
                       <span v-if="s.high_win_buy" class="px-2 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
                       <span v-if="s.daily_tag" class="px-2 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0] font-semibold">{{ s.daily_tag }}</span>
