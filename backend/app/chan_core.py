@@ -83,15 +83,14 @@ def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: s
     buy_strength = a.get("buy_strength") or ""
     zs_w = a.get("zs_width_pct") or 0.0
 
-    s_struct = 14
+    s_struct = 18
     if buy_type == "三买":
-        s_struct = (34 + (8 if zs_w >= 5.0 else 4 if zs_w >= 3.5 else 0)) if buy_strength == "突破中枢回踩不破" else (30 + (10 if zs_w >= 5.0 else 5 if zs_w >= 3.5 else 0))
+        s_struct = 38 if buy_strength == "突破中枢回踩不破" else 36
     elif buy_type == "二买":
-        wb = 4 if zs_w >= 4.0 else 0
-        s_struct = (34 + wb) if "中枢之上" in buy_strength else ((28 + wb) if "中枢之中" in buy_strength else 18)
+        s_struct = 34 if "中枢之上" in buy_strength else 26
 
-    # V3.3: 1,988-stock 15-month backtest proved MA20>MA60>MA120 bull stack + KDJ(50~85) + BOLL(0.5~0.85) lifts 3rd-buy win rate to 58%~70.7%
-    s_trend = (14 if a.get("above_ma120") else -6) + (4 if a.get("ma_bull") else 0) + (7 if a.get("hist_red") else 0) + (5 if a.get("dif_above_0") else 0)
+    # V3.3: 1,988-stock 15-month backtest proved MA20>MA60>MA120 bull stack + KDJ(50~85) + BOLL(0.5~0.85) is the #1 win-rate driver
+    s_trend = (10 if a.get("above_ma120") else -8) + (10 if a.get("ma_bull") else 0) + (6 if a.get("hist_red") else 0) + (4 if a.get("dif_above_0") else 0)
     if "强共振" in daily_tag:
         s_trend += 5
     elif "共振" in daily_tag:
@@ -103,15 +102,16 @@ def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: s
 
     s_vp = 0
     if buy_type == "三买":
-        s_vp += 9 if vr <= 1.0 else (6 if vr <= 1.2 else -6)
-        s_vp += 9 if 0.45 <= bp <= 0.85 else (-6 if bp > 0.9 else (3 if bp < 0.45 else 4))
+        s_vp += 7 if vr <= 1.0 else (4 if vr <= 1.2 else -5)
+        s_vp += 8 if 0.50 <= bp <= 0.85 else (-6 if bp > 0.9 else (3 if bp >= 0.40 else 1))
     elif buy_type == "二买":
-        s_vp += 9 if 0.9 <= vr <= 1.3 else (5 if vr < 0.9 else 1)
-        s_vp += 9 if 0.40 <= bp <= 0.85 else (-5 if bp > 0.9 else 3)
+        s_vp += 7 if 0.85 <= vr <= 1.25 else (4 if vr < 0.85 else -3)
+        s_vp += 8 if 0.45 <= bp <= 0.85 else (-5 if bp > 0.9 else 2)
     else:
-        s_vp += 7 if vr < 0.85 else 3
-        s_vp += 6 if bp < 0.35 else 3
-    s_vp += 7 if jj < 65 else (3 if jj < 100 else -5)
+        s_vp += 6 if vr < 0.85 else 2
+        s_vp += 6 if bp < 0.35 else 2
+    # V3.3 KDJ-J golden zone (50~85) vs overbought chasing (>85)
+    s_vp += 10 if 50.0 <= jj <= 85.0 else (5 if 30.0 <= jj < 50.0 else (-8 if jj > 85.0 else 2))
 
     s_sec = 0
     if sector_tag == "板块二买":
