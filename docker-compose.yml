@@ -1,0 +1,11 @@
+services:
+  chan-pro:
+    build: .
+    container_name: chan-pro-fastapi
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    env_file:
+      - .env
+    volumes:
+      - ./backend/data:/app/backend/data

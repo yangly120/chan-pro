@@ -1,0 +1,516 @@
+<template>
+  <div
+    v-if="visible"
+    class="fixed inset-0 z-50 h-[100dvh] bg-slate-900/45 backdrop-blur-[1px] flex items-start lg:items-center justify-center"
+    :class="isFullscreen ? 'p-0' : 'lg:p-4'"
+    @click.self="closeModal"
+  >
+    <div
+      class="bg-white w-full flex flex-col overflow-hidden shadow-2xl border-0 lg:border border-[#e2e8f0]"
+      :class="isFullscreen ? 'h-[100dvh] max-w-full rounded-none px-2 lg:px-5 py-2 lg:py-3' : 'h-[100dvh] lg:h-[94vh] lg:w-[94vw] lg:max-w-[1480px] lg:rounded-xl px-1.5 lg:px-5 py-2 lg:py-4'"
+      style="padding-top: calc(8px + var(--safe-top)); padding-bottom: calc(6px + var(--safe-bottom));"
+    >
+      <!-- Top Header (1:1 identical to chan-chrome-ext .modal-head on desktop; ultra-compact on mobile) -->
+      <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2 lg:gap-3 mb-2 shrink-0">
+        <div class="flex items-start lg:items-center justify-between gap-2 min-w-0 flex-1">
+          <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap min-w-0 flex-1">
+            <span class="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <strong class="text-[15px] sm:text-[17px] text-slate-900 whitespace-nowrap">{{ stock?.name || stock?.code }} ({{ stock?.code }})</strong>
+              <span v-if="!isIndex && stock?.code" :class="['text-[10px] px-1 rounded font-bold', getBoardTag(stock.code).cls]">{{ getBoardTag(stock.code).label }}</span>
+              <span v-if="stock?.industry" class="text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded bg-[#f1f5f9] text-[#475569]">{{ stock.industry }}</span>
+            </span>
+            <span class="inline-flex items-center gap-1 sm:gap-1.5 flex-wrap">
+              <span v-if="analysis?.sell_badge" :class="['text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded', sellBadgeClass(analysis.sell_level)]">{{ analysis.sell_badge }}</span>
+              <span v-if="analysis?.buy_type" :class="['text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded', buyTagClass(analysis.buy_type)]">{{ analysis.buy_type }}·{{ analysis.buy_strength || '' }}</span>
+              <span v-if="analysis?.high_win_buy" class="text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
+              <span v-if="dailyTag" class="text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0] font-semibold">{{ dailyTag }}</span>
+              <span v-if="sectorTag" :class="['text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded', sectorTagClass(sectorTag)]">{{ sectorTag }}</span>
+              <span v-for="wt in (analysis?.warn_tags || [])" :key="wt" class="text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">{{ String(wt).startsWith('⚠') ? wt : `⚠️${wt}` }}</span>
+              <span v-if="techScore" :title="scoreDetail || ''" :class="['inline-flex items-center justify-center min-w-[30px] sm:min-w-[34px] h-[20px] sm:h-[22px] px-1.5 sm:px-2 rounded-full text-[11px] sm:text-xs whitespace-nowrap cursor-help', scoreBadgeClass(techScore)]">{{ techScore }}</span>
+            </span>
+          </div>
+          <button @click="closeModal" class="lg:hidden px-2.5 py-1 text-xs font-bold rounded-lg bg-slate-900 text-white shrink-0 whitespace-nowrap">← 返回</button>
+        </div>
+
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar lg:overflow-visible shrink-0 whitespace-nowrap">
+          <div v-if="navTotal && navTotal > 1" class="inline-flex border border-[#e2e8f0] rounded-lg overflow-hidden shrink-0">
+            <button @click="$emit('nav-step', -1)" class="px-2 py-1 text-xs font-semibold bg-white text-[#475569] hover:bg-slate-50 border-r border-[#e2e8f0]" title="上一只 (←)">◀<span class="hidden sm:inline ml-0.5">上一只</span></button>
+            <span class="px-1.5 sm:px-2 py-1 text-[11px] font-mono text-slate-500 bg-[#f8fafc] border-r border-[#e2e8f0]">{{ (navIndex ?? 0) + 1 }}/{{ navTotal }}</span>
+            <button @click="$emit('nav-step', 1)" class="px-2 py-1 text-xs font-semibold bg-white text-[#475569] hover:bg-slate-50" title="下一只 (→)"><span class="hidden sm:inline mr-0.5">下一只</span>▶</button>
+          </div>
+          <div class="inline-flex border border-[#e2e8f0] rounded-lg overflow-hidden shrink-0">
+            <button
+              v-for="p in periods"
+              :key="p.val"
+              @click="switchPeriod(p.val)"
+              :class="[
+                'px-2 sm:px-2.5 py-1 text-xs font-semibold border-r border-[#e2e8f0] last:border-r-0 transition',
+                curPeriod === p.val ? 'bg-[#eff6ff] text-[#1d4ed8]' : 'bg-white text-[#64748b] hover:bg-slate-50',
+              ]"
+            >
+              <span class="sm:hidden">{{ p.val === 'day' ? '日线' : p.val === 'm30' ? '30分' : '15分' }}</span>
+              <span class="hidden sm:inline">{{ p.label }}</span>
+            </button>
+          </div>
+
+          <button
+            v-if="!isIndex && stock"
+            @click="$emit('add-watch', { code: stock.code, name: stock.name, industry: stock.industry || '', market: stock.market || '' })"
+            :class="[
+              'px-2 sm:px-2.5 py-1 text-xs font-semibold rounded-md border transition shrink-0',
+              inWatch ? 'bg-[#fefce8] border-[#fde047] text-[#a16207]' : 'bg-white border-[#e2e8f0] text-slate-700 hover:bg-slate-50',
+            ]"
+          >
+            {{ inWatch ? '✓ 已观察' : '⭐ 观察' }}
+          </button>
+          <button
+            v-if="!isIndex && stock"
+            @click="$emit('add-holding', { code: stock.code, name: stock.name, industry: stock.industry || '', market: stock.market || '', price: livePrice })"
+            :class="[
+              'px-2 sm:px-2.5 py-1 text-xs font-semibold rounded-md border transition shrink-0',
+              inHold ? 'bg-[#eff6ff] border-[#93c5fd] text-[#1d4ed8]' : 'bg-[#2563eb] border-[#2563eb] text-white hover:bg-[#1d4ed8]',
+            ]"
+          >
+            {{ inHold ? '✓ 已持仓' : '+ 持仓' }}
+          </button>
+          <button
+            v-if="!isIndex && stock"
+            @click="$emit('ai-diagnose', { code: stock.code, name: stock.name, industry: stock.industry || '', cost_price: stock.cost_price || 0, livePrice, livePct, dailyTag, sectorTag, techScore })"
+            class="px-2 sm:px-2.5 py-1 text-xs font-bold rounded-md bg-gradient-to-r from-[#7c3aed] to-[#2563eb] text-white hover:opacity-90 transition shrink-0"
+          >
+            🤖 AI 诊股
+          </button>
+          <button @click="toggleModalFullscreen" class="hidden lg:inline-flex px-2.5 py-1 text-xs font-semibold rounded-md bg-white border border-[#e2e8f0] text-slate-700 hover:bg-slate-50">
+            {{ isFullscreen ? '退出全屏' : '⛶ 全屏' }}
+          </button>
+          <button @click="closeModal" class="hidden lg:inline-flex px-2.5 py-1 text-xs font-semibold rounded-md bg-white border border-[#e2e8f0] text-slate-700 hover:bg-slate-50">✕ 关闭</button>
+        </div>
+      </div>
+
+      <!-- Clean Single-Line Metric Strip (scrollable 1 line on mobile, wrapped on desktop) -->
+      <div v-if="analysis" class="px-2.5 sm:px-3 py-1.5 sm:py-2 mb-2 bg-[#f8fafc] border border-[#e2e8f0] rounded-[7px] text-[11px] sm:text-xs text-[#334155] shrink-0 flex items-center overflow-x-auto no-scrollbar whitespace-nowrap sm:flex-wrap gap-x-2 gap-y-1 font-mono">
+        <span>现价: <strong :class="livePct >= 0 ? 'text-up' : 'text-down'">{{ livePrice ? livePrice.toFixed(2) : analysis.price }} ({{ fmtPct(livePct) }})</strong></span>
+        <template v-if="stock?.cost_price && stock.cost_price > 0">
+          <span class="text-slate-300">|</span>
+          <span>成本: <strong>{{ stock.cost_price }}</strong> (<strong :class="(analysis.pnl_pct ?? 0) >= 0 ? 'text-up' : 'text-down'">{{ fmtPct(analysis.pnl_pct) }}</strong>)</span>
+        </template>
+        <template v-if="analysis.zhongshu?.zg">
+          <span class="text-slate-300">|</span>
+          <span>中枢: <strong>[{{ Number(analysis.zhongshu.zd).toFixed(2) }} ~ {{ Number(analysis.zhongshu.zg).toFixed(2) }}]</strong></span>
+        </template>
+        <template v-if="analysis.stop_loss_px && !isIndex">
+          <span class="text-slate-300">|</span>
+          <span>防守位: <strong>{{ analysis.stop_loss_px }}</strong></span>
+        </template>
+        <template v-if="analysis.zhongshu?.zd && !isIndex">
+          <span class="text-slate-300">|</span>
+          <span>清仓底线: <strong class="text-up">{{ Number(analysis.zhongshu.zd).toFixed(2) }}</strong></span>
+        </template>
+        <template v-if="analysis.vol_ratio !== undefined && analysis.vol_ratio !== null">
+          <span class="text-slate-300">|</span>
+          <span>量比: <strong>{{ Number(analysis.vol_ratio).toFixed(2) }}</strong></span>
+        </template>
+        <template v-if="analysis.boll_pos !== undefined && analysis.boll_pos !== null">
+          <span class="text-slate-300">|</span>
+          <span>BOLL位置: <strong>{{ Math.round(Number(analysis.boll_pos) * 100) }}%</strong></span>
+        </template>
+        <template v-if="analysis.kdj_j !== undefined && analysis.kdj_j !== null">
+          <span class="text-slate-300">|</span>
+          <span>KDJ-J: <strong class="text-[#7c3aed]">{{ Number(analysis.kdj_j).toFixed(1) }}</strong></span>
+        </template>
+      </div>
+
+      <!-- ECharts 3-Panel Canvas (K-Line + BOLL + Orange Bi + Zhongshu | MACD | KDJ + Slider) -->
+      <div class="flex-1 relative min-h-0 bg-white">
+        <div v-if="loading" class="absolute inset-0 z-10 flex items-center justify-center bg-white/80 text-slate-500 text-sm">
+          正在拉取实时 K 线并计算缠论中枢...
+        </div>
+        <div v-if="errMsg" class="absolute inset-0 z-10 flex items-center justify-center bg-white/90 text-red-600 text-sm px-4 text-center">
+          {{ errMsg }}
+        </div>
+        <div ref="chartEl" class="w-full h-full"></div>
+      </div>
+    </div>
+  </div>
+</template>
+
+<script setup lang="ts">
+import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
+import * as echarts from 'echarts';
+import { api, type TradeRecord } from '../services/api';
+import { buyTagClass, fmtPct, getBoardTag, matchTradeBarIndex, scoreBadgeClass, sectorTagClass, sellBadgeClass } from '../utils/chan';
+
+const props = defineProps<{
+  visible: boolean;
+  stock: { code: string; name: string; industry?: string; market?: string; cost_price?: number; isIndex?: boolean } | null;
+  defaultPeriod: 'm30' | 'm15' | 'day';
+  tradeOverlay?: TradeRecord | null;
+  allTrades?: TradeRecord[];
+  inHold?: boolean;
+  inWatch?: boolean;
+  navIndex?: number;
+  navTotal?: number;
+}>();
+
+const emit = defineEmits<{
+  (e: 'close'): void;
+  (e: 'nav-step', delta: number): void;
+  (e: 'add-holding', s: { code: string; name: string; industry: string; market: string; price?: number }): void;
+  (e: 'add-watch', s: { code: string; name: string; industry: string; market: string }): void;
+  (e: 'ai-diagnose', ctx: { code: string; name: string; industry: string; cost_price: number; livePrice: number; livePct: number; dailyTag: string; sectorTag: string; techScore: number | null }): void;
+}>();
+
+const periods = [
+  { val: 'day' as const, label: '日线(前复权)' },
+  { val: 'm30' as const, label: '30分钟' },
+  { val: 'm15' as const, label: '15分钟' },
+];
+
+const chartEl = ref<HTMLElement | null>(null);
+const curPeriod = ref<'m30' | 'm15' | 'day'>('m30');
+const isFullscreen = ref(false);
+const loading = ref(false);
+const errMsg = ref('');
+const analysis = ref<Record<string, any> | null>(null);
+const techScore = ref<number | null>(null);
+const scoreDetail = ref('');
+const dailyTag = ref('');
+const sectorTag = ref('');
+const livePrice = ref<number>(0);
+const livePct = ref<number>(0);
+const isIndex = ref(false);
+let chartInst: echarts.ECharts | null = null;
+
+function disposeChart() {
+  if (chartInst) {
+    chartInst.dispose();
+    chartInst = null;
+  }
+}
+
+function handleResize() {
+  if (chartInst) chartInst.resize();
+}
+
+function toggleModalFullscreen() {
+  isFullscreen.value = !isFullscreen.value;
+  nextTick(() => setTimeout(handleResize, 60));
+}
+
+async function loadAndRender() {
+  if (!props.visible || !props.stock) return;
+  loading.value = true;
+  errMsg.value = '';
+  dailyTag.value = '';
+  sectorTag.value = '';
+  techScore.value = null;
+  isIndex.value = Boolean(props.stock.isIndex);
+
+  try {
+    const code = props.stock.code;
+    const data = await api.fetchKlineDetail(code, curPeriod.value, props.stock.cost_price || 0, isIndex.value);
+    const res = data?.analysis;
+    if (!data?.ok || !res || !res.chart) {
+      errMsg.value = data?.error || 'K 线结构不足，无法绘制缠论中枢';
+      loading.value = false;
+      return;
+    }
+
+    dailyTag.value = data.daily_tag || '';
+    sectorTag.value = data.sector_tag || '';
+    techScore.value = data.tech_score ?? null;
+    scoreDetail.value = data.score_detail || '';
+    analysis.value = res;
+    livePrice.value = Number(data.price || res.price || 0);
+    livePct.value = Number(data.pct_chg ?? 0);
+
+    await nextTick();
+    if (!chartEl.value) return;
+    disposeChart();
+    chartInst = echarts.init(chartEl.value);
+
+    const c = res.chart;
+    const dates: string[] = c.dates || [];
+    const fullDates: string[] = c.full_dates || dates;
+    const ohlc: number[][] = c.ohlc || [];
+    const hist: number[] = c.hist || [];
+    const dif: number[] = c.dif || [];
+    const dea: number[] = c.dea || [];
+    const bollUp: (number | null)[] = c.boll_up || [];
+    const bollMid: (number | null)[] = c.boll_mid || [];
+    const bollDn: (number | null)[] = c.boll_dn || [];
+    const kdjK: number[] = c.kdj_k || [];
+    const kdjD: number[] = c.kdj_d || [];
+    const kdjJ: number[] = c.kdj_j || [];
+
+    const markAreas: any[] = [];
+    const boxes = Array.isArray(c.zs_boxes) && c.zs_boxes.length ? c.zs_boxes : c.zs_box ? [c.zs_box] : [];
+    for (const box of boxes) {
+      if (box && box.zg && box.zd && box.start_date && box.end_date) {
+        const isLatest = box.is_latest !== false;
+        markAreas.push([
+          {
+            name: isLatest ? `最新中枢 [${box.zd}~${box.zg}]` : `历史中枢${box.index || ''}`,
+            yAxis: box.zd,
+            xAxis: box.start_date,
+            itemStyle: isLatest
+              ? { color: 'rgba(37,99,235,0.12)', borderColor: '#2563eb', borderWidth: 1.5, borderType: 'dashed' }
+              : { color: 'rgba(148,163,184,0.10)', borderColor: '#94a3b8', borderWidth: 1, borderType: 'dashed' },
+            label: { show: isLatest, position: 'insideTopLeft', color: '#1d4ed8', fontSize: 10, fontWeight: 'bold' },
+          },
+          { yAxis: box.zg, xAxis: box.end_date },
+        ]);
+      }
+    }
+
+    const isMob = window.innerWidth <= 768;
+    const gLeft = isMob ? 38 : 58;
+    const gRight = isMob ? 10 : 86;
+
+    const markLines: any[] = [];
+    if (res.stop_loss_px && res.stop_loss_px > 0 && !isIndex.value) {
+      markLines.push({
+        yAxis: res.stop_loss_px,
+        label: { formatter: `止损 ${res.stop_loss_px}`, position: isMob ? 'insideEndBottom' : 'end', color: '#b45309', fontSize: 11 },
+        lineStyle: { color: '#d97706', type: 'dashed', width: 1.4 },
+      });
+    }
+    if (props.stock.cost_price && props.stock.cost_price > 0) {
+      markLines.push({
+        yAxis: props.stock.cost_price,
+        label: { formatter: `成本 ${props.stock.cost_price}`, position: isMob ? 'insideEndTop' : 'end', color: '#7c3aed', fontSize: 11 },
+        lineStyle: { color: '#7c3aed', type: 'dotted', width: 1.6 },
+      });
+    }
+
+    // Trade B/S markers & connecting arrow
+    const markPoints: any[] = [];
+    const tradesForStock = props.tradeOverlay
+      ? [props.tradeOverlay]
+      : (props.allTrades || []).filter((t) => t.code === code);
+
+    for (const tr of tradesForStock) {
+      const bIdx = matchTradeBarIndex(fullDates, tr.buy_date);
+      const sIdx = matchTradeBarIndex(fullDates, tr.sell_date);
+      if (bIdx >= 0 && tr.buy_price > 0) {
+        markPoints.push({
+          name: '买',
+          coord: [dates[bIdx], tr.buy_price],
+          value: 'B',
+          symbol: 'pin',
+          symbolSize: 32,
+          itemStyle: { color: '#dc2626' },
+          label: { color: '#fff', fontWeight: 'bold', fontSize: 11 },
+        });
+      }
+      if (sIdx >= 0 && tr.sell_price > 0) {
+        markPoints.push({
+          name: '卖',
+          coord: [dates[sIdx], tr.sell_price],
+          value: 'S',
+          symbol: 'pin',
+          symbolSize: 32,
+          itemStyle: { color: '#059669' },
+          label: { color: '#fff', fontWeight: 'bold', fontSize: 11 },
+        });
+      }
+      if (bIdx >= 0 && sIdx >= 0 && tr.buy_price > 0 && tr.sell_price > 0) {
+        markLines.push([
+          { coord: [dates[bIdx], tr.buy_price], lineStyle: { color: tr.pnl_pct >= 0 ? '#dc2626' : '#059669', width: 2, type: 'solid' } },
+          { coord: [dates[sIdx], tr.sell_price] },
+        ]);
+      }
+    }
+
+    const strokeData: Array<[string, number]> = Array.isArray(c.stroke_points)
+      ? c.stroke_points.filter((p: any) => Array.isArray(p) && p.length >= 2 && Number.isFinite(Number(p[1])))
+      : [];
+
+    const zoomStart = 68;
+
+    chartInst.setOption({
+      backgroundColor: '#ffffff',
+      animation: false,
+      title: [
+        { text: 'K线 + BOLL(20,2) + 缠论中枢', left: gLeft, top: 24, textStyle: { fontSize: isMob ? 11 : 12, fontWeight: 700, color: '#1e293b' } },
+        { text: 'MACD(12,26,9)', left: gLeft, top: '51%', textStyle: { fontSize: isMob ? 11 : 12, fontWeight: 700, color: '#1e293b' } },
+        { text: 'KDJ(9,3,3)', left: gLeft, top: '71%', textStyle: { fontSize: isMob ? 11 : 12, fontWeight: 700, color: '#1e293b' } },
+      ],
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'cross' },
+        backgroundColor: 'rgba(255,255,255,0.96)',
+        borderColor: '#cbd5e1',
+        textStyle: { color: '#0f172a', fontSize: 12 },
+        formatter(params: any) {
+          if (!Array.isArray(params) || !params.length) return '';
+          const dateStr = params[0].axisValue || '';
+          let html = `<div style="font-weight:700;margin-bottom:4px;border-bottom:1px solid #e2e8f0;padding-bottom:3px;">${dateStr}</div>`;
+          for (const pt of params) {
+            if (pt.seriesType === 'candlestick' && Array.isArray(pt.data)) {
+              const [, o, cl, l, h] = pt.data;
+              const cls = cl >= o ? '#dc2626' : '#059669';
+              html += `<div>开盘：<strong style="color:${cls}">${o}</strong> &nbsp; 收盘：<strong style="color:${cls}">${cl}</strong></div>`;
+              html += `<div>最高：<strong>${h}</strong> &nbsp; 最低：<strong>${l}</strong></div>`;
+            } else if (pt.seriesName !== '缠论笔' && pt.value !== undefined && pt.value !== null) {
+              const val = typeof pt.value === 'object' ? pt.value.value : pt.value;
+              if (val !== null && val !== undefined) {
+                html += `<div>${pt.marker}${pt.seriesName}：<strong>${val}</strong></div>`;
+              }
+            }
+          }
+          return html;
+        },
+      },
+      axisPointer: { link: [{ xAxisIndex: 'all' }] },
+      legend: {
+        top: 0,
+        left: 'center',
+        type: 'scroll',
+        itemWidth: isMob ? 14 : 25,
+        itemHeight: isMob ? 9 : 14,
+        textStyle: { color: '#334155', fontSize: isMob ? 10 : 12 },
+        data: ['K线', '缠论笔', 'BOLL上轨', 'BOLL中轨', 'BOLL下轨', 'K值', 'D值', 'J值'],
+      },
+      grid: [
+        { left: gLeft, right: gRight, top: 46, bottom: '50.5%', show: true, borderColor: '#cbd5e1', borderWidth: 1, backgroundColor: '#ffffff' },
+        { left: gLeft, right: gRight, top: '54.5%', height: '14.5%', show: true, borderColor: '#cbd5e1', borderWidth: 1, backgroundColor: '#f8fafc' },
+        { left: gLeft, right: gRight, top: '74.5%', height: '14.5%', show: true, borderColor: '#cbd5e1', borderWidth: 1, backgroundColor: '#f8fafc' },
+      ],
+      dataZoom: [
+        { type: 'inside', xAxisIndex: [0, 1, 2], start: zoomStart, end: 100 },
+        { type: 'slider', xAxisIndex: [0, 1, 2], top: '93%', height: 22, start: zoomStart, end: 100, textStyle: { color: '#475569', fontSize: 11 } },
+      ],
+      xAxis: [
+        { type: 'category', data: dates, boundaryGap: false, axisLine: { lineStyle: { color: '#94a3b8' } }, axisLabel: { show: false } },
+        { type: 'category', gridIndex: 1, data: dates, boundaryGap: false, axisLine: { lineStyle: { color: '#94a3b8' } }, axisLabel: { show: false } },
+        { type: 'category', gridIndex: 2, data: dates, boundaryGap: false, axisLine: { lineStyle: { color: '#94a3b8' } }, axisLabel: { color: '#334155', fontSize: 11 } },
+      ],
+      yAxis: [
+        { scale: true, splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } }, axisLabel: { color: '#334155', fontSize: 11 } },
+        { scale: true, gridIndex: 1, splitNumber: 2, splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } }, axisLabel: { color: '#334155', fontSize: 11 } },
+        { scale: true, gridIndex: 2, splitNumber: 3, splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } }, axisLabel: { color: '#334155', fontSize: 11 } },
+      ],
+      series: [
+        {
+          name: 'K线',
+          type: 'candlestick',
+          data: ohlc,
+          itemStyle: { color: '#dc2626', color0: '#059669', borderColor: '#dc2626', borderColor0: '#059669' },
+          markArea: markAreas.length ? { silent: true, data: markAreas } : undefined,
+          markLine: markLines.length ? { symbol: 'none', data: markLines } : undefined,
+          markPoint: markPoints.length ? { data: markPoints } : undefined,
+        },
+        {
+          name: '缠论笔',
+          type: 'line',
+          data: strokeData,
+          symbol: 'circle',
+          symbolSize: 6,
+          lineStyle: { color: '#ea580c', width: 2, type: 'dashed' },
+          itemStyle: { color: '#ea580c' },
+        },
+        { name: 'BOLL上轨', type: 'line', data: bollUp, showSymbol: false, lineStyle: { width: 1.1, color: '#fb923c', opacity: 0.72 } },
+        { name: 'BOLL中轨', type: 'line', data: bollMid, showSymbol: false, lineStyle: { width: 1.2, color: '#0284c7', opacity: 0.78 } },
+        { name: 'BOLL下轨', type: 'line', data: bollDn, showSymbol: false, lineStyle: { width: 1.1, color: '#34d399', opacity: 0.72 } },
+        {
+          name: 'MACD柱',
+          type: 'bar',
+          xAxisIndex: 1,
+          yAxisIndex: 1,
+          data: hist.map((v) => ({ value: v, itemStyle: { color: v >= 0 ? '#dc2626' : '#059669' } })),
+        },
+        { name: 'DIF', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: dif, showSymbol: false, lineStyle: { width: 1.2, color: '#d97706' } },
+        { name: 'DEA', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: dea, showSymbol: false, lineStyle: { width: 1.2, color: '#2563eb' } },
+        { name: 'K值', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: kdjK, showSymbol: false, lineStyle: { width: 1.1, color: '#d97706' } },
+        { name: 'D值', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: kdjD, showSymbol: false, lineStyle: { width: 1.1, color: '#2563eb' } },
+        {
+          name: 'J值',
+          type: 'line',
+          xAxisIndex: 2,
+          yAxisIndex: 2,
+          data: kdjJ,
+          showSymbol: false,
+          lineStyle: { width: 1.8, color: '#9333ea' },
+          markLine: {
+            symbol: 'none',
+            silent: true,
+            lineStyle: { color: '#cbd5e1', type: 'dashed', width: 1 },
+            label: { color: '#64748b', fontSize: 10, position: isMob ? 'insideEndTop' : 'end', formatter: '{c}' },
+            data: [{ yAxis: 100 }, { yAxis: 0 }],
+          },
+        },
+      ],
+    });
+  } catch (e) {
+    errMsg.value = '加载 K 线失败：' + (e instanceof Error ? e.message : String(e));
+  } finally {
+    loading.value = false;
+  }
+}
+
+function switchPeriod(p: 'm30' | 'm15' | 'day') {
+  curPeriod.value = p;
+  loadAndRender();
+}
+
+let pushedHistory = false;
+function closeModal() {
+  if (pushedHistory) {
+    pushedHistory = false;
+    try { history.back(); } catch {}
+  }
+  emit('close');
+}
+function handlePopstate() {
+  if (props.visible) {
+    pushedHistory = false;
+    emit('close');
+  }
+}
+
+function handleKeydown(e: KeyboardEvent) {
+  if (!props.visible) return;
+  if (e.key === 'Escape') {
+    closeModal();
+  } else if (e.key === 'ArrowLeft' && props.navTotal && props.navTotal > 1) {
+    emit('nav-step', -1);
+  } else if (e.key === 'ArrowRight' && props.navTotal && props.navTotal > 1) {
+    emit('nav-step', 1);
+  }
+}
+
+watch(
+  () => [props.visible, props.stock?.code, props.tradeOverlay?.id],
+  ([vis], prev) => {
+    const wasVis = Boolean(prev?.[0]);
+    if (vis) {
+      document.documentElement.style.overflow = 'hidden';
+      curPeriod.value = props.tradeOverlay ? 'day' : props.defaultPeriod || 'm30';
+      loadAndRender();
+      if (!wasVis) {
+        if (!pushedHistory) {
+          try { history.pushState({ klineModal: true }, ''); pushedHistory = true; } catch {}
+        }
+        window.addEventListener('resize', handleResize);
+        window.addEventListener('keydown', handleKeydown);
+        window.addEventListener('popstate', handlePopstate);
+      }
+    } else {
+      document.documentElement.style.overflow = '';
+      window.removeEventListener('resize', handleResize);
+      window.removeEventListener('keydown', handleKeydown);
+      window.removeEventListener('popstate', handlePopstate);
+      disposeChart();
+    }
+  }
+);
+
+onBeforeUnmount(() => {
+  document.documentElement.style.overflow = '';
+  window.removeEventListener('resize', handleResize);
+  window.removeEventListener('keydown', handleKeydown);
+  window.removeEventListener('popstate', handlePopstate);
+  disposeChart();
+});
+</script>
