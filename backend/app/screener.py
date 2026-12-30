@@ -341,7 +341,7 @@ async def _run_screen_job(job_id: str, period: str, require_resonance: bool, sec
                             sec_name = ind_by_code.get(q["code"], "")
                             sec_tag = sector_chan_tag.get(sec_name, "")
                             ts = calc_tech_score(a, daily_tag, sec_tag, q["code"])
-                            if (ts["score"] or 0) < 80:
+                            if (ts["score"] or 0) < 70:
                                 pass
                             else:
                                 cont = calc_continuation_indicator(a, q["code"], sec_tag)
