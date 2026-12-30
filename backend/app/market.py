@@ -296,16 +296,24 @@ async def analyze_stocks_batch(items: list[dict[str, Any]], period: str = "m30")
                 return
 
             daily_tag = ""
-            if a.get("buy_type") and period != "day":
+            if period != "day":
                 d_bars = await fetch_kline_bars(code, "day", 180, is_raw_symbol=False)
-                da = analyze_chan_full(d_bars, "day", 0.0, include_chart=False)
-                if da and da["sell_level"] != "danger" and not da["top_div"]:
-                    if a["buy_type"] in ("三买", "二买"):
-                        if da["price"] >= da["zhongshu"]["zd"]:
-                            daily_tag = "日线中枢之上·强共振" if da["price"] > da["zhongshu"]["zg"] else "日线中枢内·稳健共振"
-                    else:
-                        daily_tag = "日线同步底背驰" if da["bottom_div"] else "日线未破位"
-                a["daily_tag"] = daily_tag
+                da = analyze_chan_full(d_bars, "day", cost_price, include_chart=False)
+                if da:
+                    if da["sell_level"] == "danger" and "顶背驰" in str(da.get("sell_badge") or ""):
+                        daily_tag = "日线顶背驰一卖"
+                    elif da["sell_level"] == "danger":
+                        daily_tag = "日线破位"
+                    elif da["top_div"]:
+                        daily_tag = "日线顶背驰"
+                    elif a.get("buy_type"):
+                        if a["buy_type"] in ("三买", "二买"):
+                            if da["price"] >= da["zhongshu"]["zd"]:
+                                daily_tag = "日线中枢之上·强共振" if da["price"] > da["zhongshu"]["zg"] else "日线中枢内·稳健共振"
+                        else:
+                            daily_tag = "日线同步底背驰" if da["bottom_div"] else "日线未破位"
+                if daily_tag:
+                    a["daily_tag"] = daily_tag
 
             sec_tag = await get_sector_tag_for_industry(ind, period) if ind else ""
             if sec_tag:

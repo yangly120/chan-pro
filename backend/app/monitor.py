@@ -421,6 +421,26 @@ async def _fetch_klines(client: httpx.AsyncClient, sym: str, period: str) -> lis
     return bars
 
 
+async def _fetch_daily_klines(client: httpx.AsyncClient, sym: str) -> list[dict[str, Any]]:
+    res = await client.get(f"https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?param={sym},day,,,180,qfq")
+    if not res.is_success:
+        return []
+    j = res.json()
+    root = (j.get("data") or {}).get(sym) or {}
+    raw = root.get("qfqday") or root.get("day") or []
+    bars = []
+    for r in raw:
+        if not isinstance(r, list) or len(r) < 6:
+            continue
+        try:
+            o, c, h, l, v = float(r[1]), float(r[2]), float(r[3]), float(r[4]), float(r[5])
+        except (ValueError, TypeError):
+            continue
+        if c > 0:
+            bars.append({"date": str(r[0]), "open": o, "close": c, "high": h, "low": l, "vol": v})
+    return bars
+
+
 def _is_in_cooldown(code: str, signal_type: str, cooldown_min: int) -> bool:
     with get_db() as conn:
         row = conn.execute(
@@ -471,17 +491,24 @@ async def run_intraday_monitor(force: bool = False) -> dict[str, Any]:
         quotes = await _fetch_quotes(client, targets)
         sem = asyncio.Semaphore(6)
 
-        async def _one(t: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]]]:
+        async def _one(t: dict[str, Any]) -> tuple[dict[str, Any], list[dict[str, Any]], list[dict[str, Any]]]:
             async with sem:
+                sym = to_symbol(t["code"], t["market"])
                 try:
-                    bars = await _fetch_klines(client, to_symbol(t["code"], t["market"]), period)
+                    bars = await _fetch_klines(client, sym, period)
                 except Exception:
                     bars = []
-                return t, bars
+                d_bars: list[dict[str, Any]] = []
+                if t["is_holding"]:
+                    try:
+                        d_bars = await _fetch_daily_klines(client, sym)
+                    except Exception:
+                        d_bars = []
+                return t, bars, d_bars
 
         results = await asyncio.gather(*(_one(t) for t in targets))
 
-    for t, bars in results:
+    for t, bars, d_bars in results:
         q = quotes.get(t["code"])
         price = q["price"] if q else (bars[-1]["close"] if bars else 0.0)
         name = (q["name"] if q else t["name"]) or t["code"]
@@ -491,8 +518,13 @@ async def run_intraday_monitor(force: bool = False) -> dict[str, Any]:
 
         if t["is_holding"] and cfg.get("alert_sell", True):
             sell_msg = sig["sell_alert"] if sig["sell_level"] == "danger" else None
+            st = "HOLD_SELL"
+            if not sell_msg and d_bars:
+                d_sig = analyze_chan_v31(d_bars, "day", t["cost_price"])
+                if d_sig and d_sig["sell_level"] == "danger" and "顶背驰" in str(d_sig.get("sell_alert") or ""):
+                    sell_msg = f"🔴 日线顶背驰一卖 · 建议离场"
+                    st = "HOLD_DAY_SELL"
             if sell_msg:
-                st = "HOLD_SELL"
                 if force or not _is_in_cooldown(t["code"], st, cooldown_min):
                     push_lines.append(
                         f"- **【持仓预警】{name} ({t['code']})** 现价 `{price:.2f}` · {sell_msg}（中枢 {sig['zd']}~{sig['zg']} / 防守 {sig['stop_loss']}）"
