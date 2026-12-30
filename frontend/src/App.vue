@@ -255,7 +255,7 @@
                   <th class="py-3 px-3.5 text-center font-semibold">
                     <span class="inline-flex items-center justify-center gap-1">
                       评分
-                      <button type="button" @click.stop="showScoreRuleModal = true" title="点击查看 V3.3 100分制打分规则（结构28+趋势26+量价16+延续30）" class="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-blue-600 hover:text-white text-[10px] font-bold inline-flex items-center justify-center transition-colors">!</button>
+                      <button type="button" @click.stop="showScoreRuleModal = true" title="点击查看 V3.3 100分制打分规则（结构26+趋势22+量价16+延续36）" class="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-blue-600 hover:text-white text-[10px] font-bold inline-flex items-center justify-center transition-colors">!</button>
                     </span>
                   </th>
                   <th class="py-3 px-3.5 text-right font-semibold">现价 / 涨跌</th>
@@ -466,7 +466,7 @@
                   <th class="py-2.5 px-3 text-center">
                     <span class="inline-flex items-center justify-center gap-1">
                       评分
-                      <button type="button" @click.stop="showScoreRuleModal = true" title="点击查看 V3.3 100分制打分规则（结构28+趋势26+量价16+延续30）" class="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-blue-600 hover:text-white text-[10px] font-bold inline-flex items-center justify-center transition-colors">!</button>
+                      <button type="button" @click.stop="showScoreRuleModal = true" title="点击查看 V3.3 100分制打分规则（结构26+趋势22+量价16+延续36）" class="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-blue-600 hover:text-white text-[10px] font-bold inline-flex items-center justify-center transition-colors">!</button>
                     </span>
                   </th>
                   <th class="py-2.5 px-3 text-right">现价 / 涨跌</th>
@@ -640,7 +640,7 @@
                   <th class="py-2.5 px-3 text-center">
                     <span class="inline-flex items-center justify-center gap-1">
                       评分
-                      <button type="button" @click.stop="showScoreRuleModal = true" title="点击查看 V3.3 100分制打分规则（结构28+趋势26+量价16+延续30）" class="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-blue-600 hover:text-white text-[10px] font-bold inline-flex items-center justify-center transition-colors">!</button>
+                      <button type="button" @click.stop="showScoreRuleModal = true" title="点击查看 V3.3 100分制打分规则（结构26+趋势22+量价16+延续36）" class="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-blue-600 hover:text-white text-[10px] font-bold inline-flex items-center justify-center transition-colors">!</button>
                     </span>
                   </th>
                   <th class="py-2.5 px-3 text-right">现价 / 涨跌</th>
@@ -975,20 +975,20 @@
         </p>
         <div class="space-y-2">
           <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
-            <div class="font-bold text-slate-800 dark:text-slate-100">① 买点结构（最高 28 分）</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">三买回踩不破 28 · 三买强势 26 · 二买中枢之上 24</div>
+            <div class="font-bold text-slate-800 dark:text-slate-100">① 买点结构（最高 26 分）</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">三买回踩不破 26 · 三买强势 24 · 二买中枢之上 22</div>
           </div>
           <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
-            <div class="font-bold text-slate-800 dark:text-slate-100">② 均线与大周期趋势（最高 26 分）</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">均线多头(MA20&gt;60&gt;120) +10 · 站上MA120 +6（破位-10）· MACD红柱/零上 +6 · 日线强共振 +4</div>
+            <div class="font-bold text-slate-800 dark:text-slate-100">② 均线与大周期趋势（最高 22 分）</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">站上MA120 +6（破位-10）· 均线多头 +6 · MACD红柱/零上 +6 · 日线强共振 +4</div>
           </div>
           <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
             <div class="font-bold text-slate-800 dark:text-slate-100">③ 量价黄金区（最高 16 分）</div>
             <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">KDJ-J(50~85) +8（&gt;85追高 -6）· BOLL(0.50~0.85) +8（&gt;0.9 -5）</div>
           </div>
           <div class="p-2.5 rounded-lg bg-fuchsia-50/70 dark:bg-fuchsia-950/30 border border-fuchsia-200/70 dark:border-fuchsia-900/50">
-            <div class="font-bold text-fuchsia-800 dark:text-fuchsia-300">④ 延续性 5 因子（最高 30 分）</div>
-            <div class="text-[11px] text-fuchsia-700/90 dark:text-fuchsia-300/90 mt-0.5">板块三买/二买 +10（之上 +4）· 窄中枢&lt;3% +6 · 贴上沿≤3%/≤5% +6/+4 · 量比≥0.85 +4 · 创业/科创弹性 +4</div>
+            <div class="font-bold text-fuchsia-800 dark:text-fuchsia-300">④ 延续性 5 因子（最高 36 分）</div>
+            <div class="text-[11px] text-fuchsia-700/90 dark:text-fuchsia-300/90 mt-0.5">板块三买/二买 +10（之上 +4）· 窄中枢&lt;3% +6 · 贴上沿≤3%/≤5% +6/+4 · 量比≥0.85 +4 · 创/科弹性 +4 · <b>极强延续(≥4项)共振 +6</b></div>
           </div>
         </div>
         <div class="pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
@@ -1357,7 +1357,7 @@ const watchBaseRows = computed(() => {
     .filter((w) => matchBoardFilter(w.code, watchBoard.value))
     .filter((w) => !watchResonance.value || (w.sig?.daily_tag !== '日线破位' && w.sig?.daily_tag !== '日线顶背驰'))
     .filter((w) => !kw || w.code.includes(kw) || w.name.toLowerCase().includes(kw) || (w.industry || '').toLowerCase().includes(kw))
-    .sort((a, b) => (Number(!!b.sig?.high_win_buy) - Number(!!a.sig?.high_win_buy)) || ((b.score || 0) - (a.score || 0)));
+    .sort((a, b) => ((b.score || 0) - (a.score || 0)) || ((b.sig?.continuation_score || 0) - (a.sig?.continuation_score || 0)) || (Number(!!b.sig?.high_win_buy) - Number(!!a.sig?.high_win_buy)));
 });
 
 const watchPills = computed(() => {
@@ -1436,7 +1436,7 @@ async function runScreener() {
       screenProgressMsg.value = st.msg || 'Python 后端正在扫描...';
       screenProgressPct.value = st.pct || 0;
       if (st.status === 'done') {
-        screenResults.value = (st.stocks || []).sort((a: any, b: any) => (Number(!!b.high_win_buy) - Number(!!a.high_win_buy)) || ((b.tech_score || 0) - (a.tech_score || 0)));
+        screenResults.value = (st.stocks || []).sort((a: any, b: any) => ((b.tech_score || 0) - (a.tech_score || 0)) || ((b.continuation_score || 0) - (a.continuation_score || 0)) || (Number(!!b.high_win_buy) - Number(!!a.high_win_buy)));
         screenScopeText.value = `${st.scope || '全市场'} · 已扫描 ${st.scanned || 0} 只 · 命中 ${screenResults.value.length} 只${st.updated_at ? ` (${st.updated_at.slice(5)})` : ''}`;
         showToast(`🎯 Python 后端选股完成：命中 ${screenResults.value.length} 只标的`);
         return;

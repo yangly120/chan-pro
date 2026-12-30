@@ -78,11 +78,11 @@ def _fmt_bar_date(raw: str) -> tuple[str, str]:
 
 def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: str = "", code: str = "") -> dict[str, Any]:
     """
-    V3.3 Unified 100-Point Scoring System (max = 28 + 26 + 16 + 30 = 100):
-      1. 买点结构 (28分): 三买28 / 二买中枢之上24
-      2. 均线与大周期趋势 (26分): 均线多头+10, 站MA120+6, MACD红柱+4/DIF>0+2, 日线共振+4/+2
+    V3.3 Unified 100-Point Scoring System (max = 26 + 22 + 16 + 36 = 100):
+      1. 买点结构 (26分): 三买26 / 二买中枢之上22
+      2. 均线与大周期趋势 (22分): 站MA120+6, 均线多头+6, MACD红柱+4/DIF>0+2, 日线共振+4/+2
       3. 量价黄金区 (16分): KDJ-J(50~85)+8, BOLL(0.50~0.85)+8
-      4. 延续性5因子 (30分): 板块二/三买+10(之上+4), 窄中枢<3%+6, 贴上沿≤3%/≤5%+6/+4, 有量能≥0.85+4, 创/科弹性+4
+      4. 延续性5因子 (36分): 板块二/三买+10(之上+4), 窄中枢<3%+6, 贴上沿≤3%/≤5%+6/+4, 有量能≥0.85+4, 创/科弹性+4, 极强延续(≥4项)共振+6
     """
     if not a or not a.get("buy_type"):
         return {"score": None, "detail": ""}
@@ -90,17 +90,17 @@ def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: s
     buy_strength = a.get("buy_strength") or ""
     zs_w = float(a.get("zs_width_pct") or 0.0)
 
-    # 1. Structure (max 28)
-    s_struct = 14
+    # 1. Structure (max 26)
+    s_struct = 12
     if buy_type == "三买":
-        s_struct = 28 if buy_strength == "突破中枢回踩不破" else 26
+        s_struct = 26 if buy_strength == "突破中枢回踩不破" else 24
     elif buy_type == "二买":
-        s_struct = 24 if "中枢之上" in buy_strength else 18
+        s_struct = 22 if "中枢之上" in buy_strength else 16
 
-    # 2. Trend & Multi-timeframe (max 26)
+    # 2. Trend & Multi-timeframe (max 22)
     s_trend = (
         (6 if a.get("above_ma120") else -10)
-        + (10 if a.get("ma_bull") else 0)
+        + (6 if a.get("ma_bull") else 0)
         + (4 if a.get("hist_red") else 0)
         + (2 if a.get("dif_above_0") else 0)
     )
@@ -123,10 +123,12 @@ def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: s
         s_vp += 6 if bp < 0.35 else 2
     s_vp += 8 if 50.0 <= jj <= 85.0 else (4 if 30.0 <= jj < 50.0 else (-6 if jj > 85.0 else 1))
 
-    # 4. 5-Factor Continuation Score (max 30)
+    # 4. 5-Factor Continuation Score (max 36, aligned with 999-stock OOS blind test)
     s_cont = 0
+    cont_hits = 0
     if sector_tag in ("板块三买", "板块二买"):
         s_cont += 10
+        cont_hits += 1
     elif sector_tag == "板块中枢之上":
         s_cont += 4
     elif sector_tag and ("顶背驰" in sector_tag or "破位" in sector_tag):
@@ -134,6 +136,7 @@ def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: s
 
     if 0 < zs_w < 3.0:
         s_cont += 6
+        cont_hits += 1
     elif 3.0 <= zs_w <= 5.0:
         s_cont += 2
 
@@ -143,14 +146,21 @@ def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: s
         dist_zg = ((px / zg) - 1.0) * 100.0
         if dist_zg <= 3.0:
             s_cont += 6
+            cont_hits += 1
         elif dist_zg <= 5.0:
             s_cont += 4
+            cont_hits += 1
 
     if vr >= 0.85:
         s_cont += 4
+        cont_hits += 1
 
     if str(code or "").startswith(("30", "688")):
         s_cont += 4
+        cont_hits += 1
+
+    if cont_hits >= 4:
+        s_cont += 6
 
     total = max(0, min(100, round(s_struct + s_trend + s_vp + s_cont)))
     detail = f"结构{s_struct} + 趋势{s_trend} + 量价{s_vp} + 延续{s_cont if s_cont >= 0 else f'({s_cont})'} = {total}分"
