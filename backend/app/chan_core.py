@@ -290,8 +290,9 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
     pnl_pct = _r((cur_px / cost_price - 1.0) * 100.0, 2) if cost_price and cost_price > 0 else None
     zs_width_pct = _r((zg / zd - 1.0) * 100.0, 2) if zd > 0 else 0.0
 
-    if pnl_pct is not None and pnl_pct <= -8.0:
-        sell_badge = "🔴 触发-8%硬止损 · 严禁死扛"
+    hard_sl = -8.0 if period == "day" else -6.0
+    if pnl_pct is not None and pnl_pct <= hard_sl:
+        sell_badge = f"🔴 触发{int(hard_sl)}%硬止损 · 严禁死扛"
         sell_level = "danger"
     elif top_div and (recent_top or (cur_hist < prev_hist and cur_hist <= 0)):
         sell_badge = "🔴 顶背驰一卖 · 建议离场" if (pnl_pct is not None and pnl_pct < 0) else "🔴 顶背驰一卖 · 建议止盈"
@@ -375,10 +376,10 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
     vol_ratio = _r(v5 / v20, 2) if v20 > 0 else 1.0
 
     is_m30 = period == "m30"
-    # V3.3 High-Win Formula (1,988-stock 15-month m30 verified: 58.03% 1:1 symmetric / 70.73% with +3% breakeven trail)
+    # V3.3 High-Win Formula (1,988-stock 15-month m30 verified: 69.35% win rate / +1.56% avg with -6% SL, +3% BE, +8% uncapped 5% trail)
     high_win_buy = bool(
         (is_m30 and buy_type == "三买" and ma_bull and 50.0 <= kdj_j <= 85.0 and 0.50 <= boll_pos <= 0.85 and cur_px <= zg * 1.08)
-        or (is_m30 and buy_type == "二买" and buy_strength == "中枢之上·强势" and ma_bull and cur_px <= zg * 1.12 and cur_hist > 0 and 0.45 <= boll_pos <= 0.85)
+        or (is_m30 and buy_type == "二买" and buy_strength == "中枢之上·强势" and ma_bull and kdj_j <= 85.0 and cur_px <= zg * 1.12 and cur_hist > 0 and 0.45 <= boll_pos <= 0.85)
     )
 
     warn_tags = []

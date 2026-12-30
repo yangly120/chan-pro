@@ -357,7 +357,7 @@ import * as echarts from 'echarts';
 import { api, type TradeRecord } from '../services/api';
 import { calcTradingDays, fmtAmt, fmtPct, getBoardTag, todayStr } from '../utils/chan';
 
-const SELL_REASONS = ['顶背驰一卖', '顶背驰止盈', '峰值回撤止盈', '保本止盈', '-8%硬止损', '破中枢止损', '日线破位止损', '3日未盈换股', '手动止盈', '手动止损', '调仓换股'];
+const SELL_REASONS = ['顶背驰一卖', '顶背驰止盈', '峰值回撤止盈', '保本止盈', '-6%硬止损', '-8%硬止损', '破中枢止损', '日线破位止损', '3日未盈换股', '手动止盈', '手动止损', '调仓换股'];
 
 const props = defineProps<{ trades: TradeRecord[]; dark?: boolean }>();
 const emit = defineEmits<{

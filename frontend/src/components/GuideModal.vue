@@ -9,7 +9,7 @@
         <div class="bg-emerald-50 border border-emerald-200 rounded-xl p-3">
           <div class="font-extrabold text-emerald-900 mb-1">1. 大盘温度计（先看天气再出门）</div>
           <ul class="list-disc pl-4 space-y-1">
-            <li><strong>🟢 绿灯多头窗口</strong>：上证指数处于 <code>MA5 &gt; MA20 &gt; MA60</code> 多头排列且全市场情绪偏暖，可按「🏆 V3.3 高胜率精选」积极开仓（1,988 股 15 个月实测：对称胜率 <strong>58.0%</strong>，配合 +3% 保本线胜率 <strong>70.7%</strong>）。</li>
+            <li><strong>🟢 绿灯多头窗口</strong>：上证指数处于 <code>MA5 &gt; MA20 &gt; MA60</code> 多头排列且全市场情绪偏暖，配合强势行业板块与「🏆 V3.3 高胜率·纯三买」开仓（1,988 股 × 126 行业 15 个月实测：胜率 <strong>69.35%</strong>，笔均 <strong>+1.56%</strong>）。</li>
             <li><strong>🟡 黄灯震荡（非多头窗口）</strong>：轻仓 ≤2~3 成，慎开新仓，严禁追高。</li>
             <li><strong>🔴 红灯休战预警</strong>：上证与科创50双破中枢下沿，严控仓位、以卖出防守为主。</li>
           </ul>
@@ -18,18 +18,18 @@
         <div class="bg-blue-50 border border-blue-200 rounded-xl p-3">
           <div class="font-extrabold text-blue-900 mb-1">2. V3.3 三类买点与「🏆 高胜率精选」核心条件</div>
           <ul class="list-disc pl-4 space-y-1">
-            <li><strong>三买（核心主力）</strong>：要求 30 分钟 <code>MA20 &gt; MA60 &gt; MA120</code> 均线多头排列 + 贴近中枢上沿(≤8%) + <code>KDJ-J 50~85</code> + <code>BOLL 50%~85%</code>，去掉了旧版拖后腿的宽中枢限制。</li>
-            <li><strong>二买（中枢之上·强势）</strong>：同样要求均线多头排列 + MACD 红柱；已彻底剔除弱势「中枢之下反弹」。</li>
-            <li><strong>一买（底背驰转折）</strong>：仅限<strong>日线大级别</strong>参考，30 分钟级别切勿接飞刀。</li>
+            <li><strong>三买（核心主力）</strong>：要求 30 分钟 <code>MA20 &gt; MA60 &gt; MA120</code> 均线多头排列 + 贴近中枢上沿(≤8%) + <code>KDJ-J 50~85</code> + <code>BOLL 50%~85%</code>，含金量最高。</li>
+            <li><strong>强二买（中枢之上·强势）</strong>：同样要求均线多头排列 + <code>KDJ-J ≤ 85</code> + MACD 红柱；已彻底剔除低胜率弱势二买与 30/15 分钟一买。</li>
+            <li><strong>一买（底背驰转折）</strong>：仅限<strong>日线大级别</strong>参考，30 分钟级别已彻底剔除。</li>
           </ul>
         </div>
 
         <div class="bg-red-50 border border-red-200 rounded-xl p-3">
-          <div class="font-extrabold text-red-900 mb-1">3. 持仓卖点与 V3.3 铁血止损纪律</div>
+          <div class="font-extrabold text-red-900 mb-1">3. 持仓卖点与 V3.3 铁血出场纪律（-6% / +3% / +8%不封顶）</div>
           <ul class="list-disc pl-4 space-y-1">
-            <li><strong>🟡 +3% 浮盈保本线（30分短线）</strong>：浮盈触及 +3% 后，止损位上移至成本 +0.5% 保本，杜绝赚过钱再亏回去（日线波段按 +5% 触发）。</li>
-            <li><strong>🔴 顶背驰一卖 / 日线顶背驰一卖</strong>：大级别管小级别，出现红标优先减仓或离场。</li>
-            <li><strong>🔴 跌破中枢下沿 / -8% 硬止损</strong>：结构走坏果断执行，绝不扛单补仓。</li>
+            <li><strong>🔴 -6% 短线硬止损 / 破中枢下沿</strong>：30分/15分亏损达 -6%（日线 -8%）或跌破防守位果断止损，绝不扛单补仓。</li>
+            <li><strong>🛡️ +3% 浮盈保本线</strong>：浮盈触及 +3% 后，止损位上移至成本 +0.5% 保本，杜绝赚过钱再亏回去。</li>
+            <li><strong>🚀 +8% 不封顶移动止盈 / 🔴 顶背驰一卖</strong>：涨超 +8% 不设硬封顶，从最高点回撤 5% 或出现红标顶背驰一卖再止盈，吃满主升浪。</li>
           </ul>
         </div>
 

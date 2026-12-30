@@ -289,7 +289,8 @@
                       <span v-if="h.sig?.high_win_buy" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
                       <span v-if="h.sig?.daily_tag" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap border font-semibold', (h.sig.daily_tag.includes('顶背驰') || h.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ h.sig.daily_tag }}</span>
                       <span v-if="h.sig?.sector_chan_tag" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap', sectorTagClass(h.sig.sector_chan_tag)]">{{ h.sig.sector_chan_tag }}</span>
-                      <span v-if="h.cost_price > 0 && h.pnlPct >= 3" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-teal-50 text-teal-700 border border-teal-200 font-bold" :title="`已达 V3.3 +3% 短线保本触发线，建议将止损位上移至成本+0.5% (${(h.cost_price * 1.005).toFixed(2)})`">🛡️ 浮盈≥3%·保本 {{ (h.cost_price * 1.005).toFixed(2) }}</span>
+                      <span v-if="h.cost_price > 0 && h.pnlPct >= 8" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-200 font-bold" title="已进入 V3.3 不封顶主升段：从最高点回撤 5% 或出顶背驰再止盈">🚀 浮盈≥8%·回撤5%止盈</span>
+                      <span v-else-if="h.cost_price > 0 && h.pnlPct >= 3" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-teal-50 text-teal-700 border border-teal-200 font-bold" :title="`已达 V3.3 +3% 短线保本触发线，建议将止损位上移至成本+0.5% (${(h.cost_price * 1.005).toFixed(2)})`">🛡️ 浮盈≥3%·保本 {{ (h.cost_price * 1.005).toFixed(2) }}</span>
                       <span v-for="wt in (h.sig?.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
                     </div>
                   </td>
@@ -366,7 +367,8 @@
                 <span v-if="h.sig?.high_win_buy" class="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆高胜率</span>
                 <span v-if="h.sig?.daily_tag" :class="['px-1.5 py-0.5 rounded border font-semibold', (h.sig.daily_tag.includes('顶背驰') || h.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ h.sig.daily_tag }}</span>
                 <span v-if="h.sig?.sector_chan_tag" :class="['px-1.5 py-0.5 rounded', sectorTagClass(h.sig.sector_chan_tag)]">{{ h.sig.sector_chan_tag }}</span>
-                <span v-if="h.cost_price > 0 && h.pnlPct >= 3" class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 font-bold">🛡️ 浮盈≥3%·保本 {{ (h.cost_price * 1.005).toFixed(2) }}</span>
+                <span v-if="h.cost_price > 0 && h.pnlPct >= 8" class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold">🚀 浮盈≥8%·回撤5%止盈</span>
+                <span v-else-if="h.cost_price > 0 && h.pnlPct >= 3" class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 font-bold">🛡️ 浮盈≥3%·保本 {{ (h.cost_price * 1.005).toFixed(2) }}</span>
                 <span v-for="wt in (h.sig?.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
               </div>
               <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-500 bg-[#f8fafc] rounded-lg px-2.5 py-1.5">
@@ -834,6 +836,7 @@
               <option value="顶背驰止盈">顶背驰止盈</option>
               <option value="峰值回撤止盈">峰值回撤止盈</option>
               <option value="保本止盈">保本止盈</option>
+              <option value="-6%硬止损">-6%硬止损</option>
               <option value="-8%硬止损">-8%硬止损</option>
               <option value="破中枢止损">破中枢止损</option>
               <option value="日线破位止损">日线破位止损</option>
@@ -1549,6 +1552,7 @@ function guessSellReason(sellBadge?: string, dailyTag?: string, pnlPct?: number)
   const d = String(dailyTag || '');
   if (b.includes('顶背驰') || d.includes('顶背驰')) return '顶背驰一卖';
   if (b.includes('回撤')) return '峰值回撤止盈';
+  if (b.includes('-6%硬止损') || (typeof pnlPct === 'number' && pnlPct <= -5.8)) return '-6%硬止损';
   if (b.includes('硬止损') || (typeof pnlPct === 'number' && pnlPct <= -7.5)) return '-8%硬止损';
   if (b.includes('破') || b.includes('止损')) return '破中枢止损';
   if (d.includes('破位')) return '日线破位止损';

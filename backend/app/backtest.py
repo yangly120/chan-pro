@@ -83,17 +83,18 @@ async def run_stock_backtest(
 
             sell_reason = ""
             badge = str(sig.get("sell_badge") or "")
+            hard_sl = -8.0 if period == "day" else -6.0
             be_trigger = 5.0 if period == "day" else 3.0
-            if pnl_pct <= -8.0:
-                sell_reason = "-8%硬止损"
+            if pnl_pct <= hard_sl:
+                sell_reason = f"{int(hard_sl)}%硬止损"
+            elif peak_pct >= 8.0 and dd_from_peak >= 5.0:
+                sell_reason = "峰值回撤止盈"
             elif peak_pct >= be_trigger and pnl_pct <= 0.5:
                 sell_reason = "保本止盈"
             elif sig.get("sell_level") == "danger" and "顶背驰" in badge:
                 sell_reason = "顶背驰一卖"
             elif sig.get("sell_level") == "danger" and "跌破中枢" in badge:
                 sell_reason = "破中枢止损"
-            elif peak_pct >= 8.0 and dd_from_peak >= 5.0:
-                sell_reason = "峰值回撤止盈"
 
             if sell_reason:
                 trades.append(
