@@ -76,61 +76,90 @@ def _fmt_bar_date(raw: str) -> tuple[str, str]:
     return s, s
 
 
-def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: str = "") -> dict[str, Any]:
+def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: str = "", code: str = "") -> dict[str, Any]:
+    """
+    V3.3 Unified 100-Point Scoring System (max = 28 + 26 + 16 + 30 = 100):
+      1. 买点结构 (28分): 三买28 / 二买中枢之上24
+      2. 均线与大周期趋势 (26分): 均线多头+10, 站MA120+6, MACD红柱+4/DIF>0+2, 日线共振+4/+2
+      3. 量价黄金区 (16分): KDJ-J(50~85)+8, BOLL(0.50~0.85)+8
+      4. 延续性5因子 (30分): 板块二/三买+10(之上+4), 窄中枢<3%+6, 贴上沿≤3%/≤5%+6/+4, 有量能≥0.85+4, 创/科弹性+4
+    """
     if not a or not a.get("buy_type"):
         return {"score": None, "detail": ""}
     buy_type = a["buy_type"]
     buy_strength = a.get("buy_strength") or ""
-    zs_w = a.get("zs_width_pct") or 0.0
+    zs_w = float(a.get("zs_width_pct") or 0.0)
 
-    s_struct = 18
+    # 1. Structure (max 28)
+    s_struct = 14
     if buy_type == "三买":
-        s_struct = 38 if buy_strength == "突破中枢回踩不破" else 36
+        s_struct = 28 if buy_strength == "突破中枢回踩不破" else 26
     elif buy_type == "二买":
-        s_struct = 34 if "中枢之上" in buy_strength else 26
+        s_struct = 24 if "中枢之上" in buy_strength else 18
 
-    # V3.3: 1,988-stock 15-month backtest proved MA20>MA60>MA120 bull stack + KDJ(50~85) + BOLL(0.5~0.85) is the #1 win-rate driver
-    s_trend = (10 if a.get("above_ma120") else -8) + (10 if a.get("ma_bull") else 0) + (6 if a.get("hist_red") else 0) + (4 if a.get("dif_above_0") else 0)
+    # 2. Trend & Multi-timeframe (max 26)
+    s_trend = (
+        (6 if a.get("above_ma120") else -10)
+        + (10 if a.get("ma_bull") else 0)
+        + (4 if a.get("hist_red") else 0)
+        + (2 if a.get("dif_above_0") else 0)
+    )
     if "强共振" in daily_tag:
-        s_trend += 5
+        s_trend += 4
     elif "共振" in daily_tag:
-        s_trend += 3
+        s_trend += 2
 
-    vr = a.get("vol_ratio") if a.get("vol_ratio") is not None else 1.0
-    bp = a.get("boll_pos") if a.get("boll_pos") is not None else 0.5
-    jj = a.get("kdj_j") if a.get("kdj_j") is not None else 50.0
+    # 3. Volume/Price Golden Zone (max 16)
+    vr = float(a.get("vol_ratio") if a.get("vol_ratio") is not None else 1.0)
+    bp = float(a.get("boll_pos") if a.get("boll_pos") is not None else 0.5)
+    jj = float(a.get("kdj_j") if a.get("kdj_j") is not None else 50.0)
 
     s_vp = 0
     if buy_type == "三买":
-        s_vp += 7 if vr <= 1.0 else (4 if vr <= 1.2 else -5)
-        s_vp += 8 if 0.50 <= bp <= 0.85 else (-6 if bp > 0.9 else (3 if bp >= 0.40 else 1))
+        s_vp += 8 if 0.50 <= bp <= 0.85 else (-5 if bp > 0.9 else (3 if bp >= 0.40 else 1))
     elif buy_type == "二买":
-        s_vp += 7 if 0.85 <= vr <= 1.25 else (4 if vr < 0.85 else -3)
-        s_vp += 8 if 0.45 <= bp <= 0.85 else (-5 if bp > 0.9 else 2)
+        s_vp += 8 if 0.45 <= bp <= 0.85 else (-5 if bp > 0.9 else (3 if bp >= 0.35 else 1))
     else:
-        s_vp += 6 if vr < 0.85 else 2
         s_vp += 6 if bp < 0.35 else 2
-    # V3.3 KDJ-J golden zone (50~85) vs overbought chasing (>85)
-    s_vp += 10 if 50.0 <= jj <= 85.0 else (5 if 30.0 <= jj < 50.0 else (-8 if jj > 85.0 else 2))
+    s_vp += 8 if 50.0 <= jj <= 85.0 else (4 if 30.0 <= jj < 50.0 else (-6 if jj > 85.0 else 1))
 
-    s_sec = 0
-    if sector_tag == "板块二买":
-        s_sec = 10
+    # 4. 5-Factor Continuation Score (max 30)
+    s_cont = 0
+    if sector_tag in ("板块三买", "板块二买"):
+        s_cont += 10
     elif sector_tag == "板块中枢之上":
-        s_sec = 6
-    elif sector_tag == "板块三买":
-        s_sec = 4
+        s_cont += 4
     elif sector_tag and ("顶背驰" in sector_tag or "破位" in sector_tag):
-        s_sec = -10
+        s_cont -= 10
 
-    total = max(0, min(100, round(s_struct + s_trend + s_vp + s_sec)))
-    detail = f"结构{s_struct}(中枢厚{zs_w}%) + 趋势{s_trend} + 量价{s_vp} + 板块{s_sec if s_sec >= 0 else f'({s_sec})'} = {total}分"
+    if 0 < zs_w < 3.0:
+        s_cont += 6
+    elif 3.0 <= zs_w <= 5.0:
+        s_cont += 2
+
+    zg = float((a.get("zhongshu") or {}).get("zg") or 0.0)
+    px = float(a.get("price") or 0.0)
+    if zg > 0 and px > 0:
+        dist_zg = ((px / zg) - 1.0) * 100.0
+        if dist_zg <= 3.0:
+            s_cont += 6
+        elif dist_zg <= 5.0:
+            s_cont += 4
+
+    if vr >= 0.85:
+        s_cont += 4
+
+    if str(code or "").startswith(("30", "688")):
+        s_cont += 4
+
+    total = max(0, min(100, round(s_struct + s_trend + s_vp + s_cont)))
+    detail = f"结构{s_struct} + 趋势{s_trend} + 量价{s_vp} + 延续{s_cont if s_cont >= 0 else f'({s_cont})'} = {total}分"
     return {"score": total, "detail": detail}
 
 
 def calc_continuation_indicator(a: dict[str, Any] | None, code: str = "", sector_tag: str = "") -> dict[str, Any]:
     """
-    V3.3 5-Factor Continuation Indicator (mined from 708 V3.3 trades across 1,988 stocks x 15 months):
+    V3.3 5-Factor Continuation Indicator (verified across 2,987 stocks x 15 months):
       1. 板块三买/板块二买 (+1)
       2. 窄中枢紧凑蓄势 <3% (+1)
       3. 紧贴中枢上沿 <=5% (+1)
@@ -157,7 +186,7 @@ def calc_continuation_indicator(a: dict[str, Any] | None, code: str = "", sector
         hits.append("创业弹性" if c.startswith("30") else "科创弹性")
 
     cnt = len(hits)
-    tag = f"🔥 极强延续({cnt}/5)" if cnt >= 4 else (f"⚡ 强延续({cnt}/5)" if cnt == 3 else "")
+    tag = f"🔥 极强延续({cnt}/5)" if cnt >= 4 else (f"⚡ 强延续({cnt}/5)" if cnt == 3 else f"延续一般({cnt}/5)")
     detail = f"延续性因子 {cnt}/5：{' · '.join(hits)}" if hits else ""
     return {"score": cnt, "tag": tag, "detail": detail}
 

@@ -340,7 +340,7 @@ async def _run_screen_job(job_id: str, period: str, require_resonance: bool, sec
                         if pass_res:
                             sec_name = ind_by_code.get(q["code"], "")
                             sec_tag = sector_chan_tag.get(sec_name, "")
-                            ts = calc_tech_score(a, daily_tag, sec_tag)
+                            ts = calc_tech_score(a, daily_tag, sec_tag, q["code"])
                             if (ts["score"] or 0) < 80:
                                 pass
                             else:
@@ -380,7 +380,7 @@ async def _run_screen_job(job_id: str, period: str, require_resonance: bool, sec
                     job["pct"] = 42 + round(56 * done / max(len(scan_pool), 1))
 
             await asyncio.gather(*(_scan_stock(q) for q in scan_pool))
-            hits.sort(key=lambda x: (1 if x["high_win_buy"] else 0, x["tech_score"] or 0, x.get("continuation_score") or 0, x["amount_yi"]), reverse=True)
+            hits.sort(key=lambda x: (x["tech_score"] or 0, x.get("continuation_score") or 0, 1 if x["high_win_buy"] else 0, x["amount_yi"]), reverse=True)
 
             cst_now = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
             result = {

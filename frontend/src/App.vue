@@ -252,7 +252,12 @@
                   <th class="py-3 px-3.5 font-semibold">#</th>
                   <th class="py-3 px-3.5 font-semibold">股票</th>
                   <th class="py-3 px-3.5 font-semibold">当前信号（卖点 / 买点）</th>
-                  <th class="py-3 px-3.5 text-center font-semibold">评分</th>
+                  <th class="py-3 px-3.5 text-center font-semibold">
+                    <span class="inline-flex items-center justify-center gap-1">
+                      评分
+                      <button type="button" @click.stop="showScoreRuleModal = true" title="点击查看 V3.3 100分制打分规则（结构28+趋势26+量价16+延续30）" class="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-blue-600 hover:text-white text-[10px] font-bold inline-flex items-center justify-center transition-colors">!</button>
+                    </span>
+                  </th>
                   <th class="py-3 px-3.5 text-right font-semibold">现价 / 涨跌</th>
                   <th class="py-3 px-3.5 text-right font-semibold">成本 / 浮盈</th>
                   <th class="py-3 px-3.5 text-right font-semibold">成交额(亿)</th>
@@ -287,7 +292,7 @@
                         {{ h.sig.buy_type }}·{{ h.sig.buy_strength }}
                       </span>
                       <span v-if="h.sig?.high_win_buy" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
-                      <span v-if="h.sig?.continuation_tag" :title="h.sig.continuation_detail || ''" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap border font-bold cursor-help', (h.sig.continuation_score || 0) >= 4 ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300' : 'bg-violet-50 text-violet-700 border-violet-200']">{{ h.sig.continuation_tag }}</span>
+                      <span v-if="h.sig?.continuation_tag" :title="h.sig.continuation_detail || ''" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap border cursor-help', contBadgeClass(h.sig.continuation_score)]">{{ h.sig.continuation_tag }}</span>
                       <span v-if="h.sig?.daily_tag" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap border font-semibold', (h.sig.daily_tag.includes('顶背驰') || h.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ h.sig.daily_tag }}</span>
                       <span v-if="h.sig?.sector_chan_tag" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap', sectorTagClass(h.sig.sector_chan_tag)]">{{ h.sig.sector_chan_tag }}</span>
                       <span v-if="h.cost_price > 0 && h.pnlPct >= 8" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-200 font-bold" title="已进入 V3.3 不封顶主升段：从最高点回撤 5% 或出顶背驰再止盈">🚀 浮盈≥8%·回撤5%止盈</span>
@@ -366,7 +371,7 @@
                 <span v-if="h.sig?.sell_badge" :class="['px-1.5 py-0.5 rounded', sellBadgeClass(h.sig.sell_level)]">{{ h.sig.sell_badge }}</span>
                 <span v-if="h.sig?.buy_type" :class="['px-1.5 py-0.5 rounded', buyTagClass(h.sig.buy_type)]">{{ h.sig.buy_type }}·{{ h.sig.buy_strength }}</span>
                 <span v-if="h.sig?.high_win_buy" class="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆高胜率</span>
-                <span v-if="h.sig?.continuation_tag" :class="['px-1.5 py-0.5 rounded border font-bold', (h.sig.continuation_score || 0) >= 4 ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300' : 'bg-violet-50 text-violet-700 border-violet-200']">{{ h.sig.continuation_tag }}</span>
+                <span v-if="h.sig?.continuation_tag" :class="['px-1.5 py-0.5 rounded border', contBadgeClass(h.sig.continuation_score)]">{{ h.sig.continuation_tag }}</span>
                 <span v-if="h.sig?.daily_tag" :class="['px-1.5 py-0.5 rounded border font-semibold', (h.sig.daily_tag.includes('顶背驰') || h.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ h.sig.daily_tag }}</span>
                 <span v-if="h.sig?.sector_chan_tag" :class="['px-1.5 py-0.5 rounded', sectorTagClass(h.sig.sector_chan_tag)]">{{ h.sig.sector_chan_tag }}</span>
                 <span v-if="h.cost_price > 0 && h.pnlPct >= 8" class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold">🚀 浮盈≥8%·回撤5%止盈</span>
@@ -458,7 +463,12 @@
                   <th class="py-2.5 px-3">#</th>
                   <th class="py-2.5 px-3">股票</th>
                   <th class="py-2.5 px-3">买点与共振信号</th>
-                  <th class="py-2.5 px-3 text-center">评分</th>
+                  <th class="py-2.5 px-3 text-center">
+                    <span class="inline-flex items-center justify-center gap-1">
+                      评分
+                      <button type="button" @click.stop="showScoreRuleModal = true" title="点击查看 V3.3 100分制打分规则（结构28+趋势26+量价16+延续30）" class="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-blue-600 hover:text-white text-[10px] font-bold inline-flex items-center justify-center transition-colors">!</button>
+                    </span>
+                  </th>
                   <th class="py-2.5 px-3 text-right">现价 / 涨跌</th>
                   <th class="py-2.5 px-3 text-right">成交额(亿)</th>
                   <th class="py-2.5 px-3 text-right">中枢区间</th>
@@ -482,7 +492,7 @@
                       <span v-if="w.sig?.buy_type" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', buyTagClass(w.sig.buy_type)]">{{ w.sig.buy_type }}·{{ w.sig.buy_strength }}</span>
                       <span v-else-if="w.sig?.sell_badge" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', sellBadgeClass(w.sig.sell_level)]">{{ watchStatusLabel(w.sig.sell_badge) }}</span>
                       <span v-if="w.sig?.high_win_buy" class="px-2 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
-                      <span v-if="w.sig?.continuation_tag" :title="w.sig.continuation_detail || ''" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap border font-bold cursor-help', (w.sig.continuation_score || 0) >= 4 ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300' : 'bg-violet-50 text-violet-700 border-violet-200']">{{ w.sig.continuation_tag }}</span>
+                      <span v-if="w.sig?.continuation_tag" :title="w.sig.continuation_detail || ''" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap border cursor-help', contBadgeClass(w.sig.continuation_score)]">{{ w.sig.continuation_tag }}</span>
                       <span v-if="w.sig?.daily_tag" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap border font-semibold', (w.sig.daily_tag.includes('顶背驰') || w.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ w.sig.daily_tag }}</span>
                       <span v-if="w.sig?.sector_chan_tag" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', sectorTagClass(w.sig.sector_chan_tag)]">{{ w.sig.sector_chan_tag }}</span>
                       <span v-for="wt in (w.sig?.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
@@ -540,7 +550,7 @@
               <div class="flex items-center gap-1 flex-wrap text-[11px]">
                 <span v-if="w.sig?.buy_type" :class="['px-1.5 py-0.5 rounded', buyTagClass(w.sig.buy_type)]">{{ w.sig.buy_type }}·{{ w.sig.buy_strength }}</span>
                 <span v-if="w.sig?.high_win_buy" class="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆高胜率</span>
-                <span v-if="w.sig?.continuation_tag" :class="['px-1.5 py-0.5 rounded border font-bold', (w.sig.continuation_score || 0) >= 4 ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300' : 'bg-violet-50 text-violet-700 border-violet-200']">{{ w.sig.continuation_tag }}</span>
+                <span v-if="w.sig?.continuation_tag" :class="['px-1.5 py-0.5 rounded border', contBadgeClass(w.sig.continuation_score)]">{{ w.sig.continuation_tag }}</span>
                 <span v-if="w.sig?.daily_tag" :class="['px-1.5 py-0.5 rounded border font-semibold', (w.sig.daily_tag.includes('顶背驰') || w.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ w.sig.daily_tag }}</span>
                 <span v-if="w.sig?.sector_chan_tag" :class="['px-1.5 py-0.5 rounded', sectorTagClass(w.sig.sector_chan_tag)]">{{ w.sig.sector_chan_tag }}</span>
                 <span v-for="wt in (w.sig?.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
@@ -627,7 +637,12 @@
                   <th class="py-2.5 px-3">#</th>
                   <th class="py-2.5 px-3">股票</th>
                   <th class="py-2.5 px-3">买点与共振</th>
-                  <th class="py-2.5 px-3 text-center">评分</th>
+                  <th class="py-2.5 px-3 text-center">
+                    <span class="inline-flex items-center justify-center gap-1">
+                      评分
+                      <button type="button" @click.stop="showScoreRuleModal = true" title="点击查看 V3.3 100分制打分规则（结构28+趋势26+量价16+延续30）" class="w-4 h-4 rounded-full bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 hover:bg-blue-600 hover:text-white text-[10px] font-bold inline-flex items-center justify-center transition-colors">!</button>
+                    </span>
+                  </th>
                   <th class="py-2.5 px-3 text-right">现价 / 涨跌</th>
                   <th class="py-2.5 px-3 text-right">成交额(亿)</th>
                   <th class="py-2.5 px-3 text-right">中枢区间</th>
@@ -650,7 +665,7 @@
                     <div class="flex items-center gap-1 flex-wrap">
                       <span :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', buyTagClass(s.buy_type)]">{{ s.buy_type }}·{{ s.buy_strength }}</span>
                       <span v-if="s.high_win_buy" class="px-2 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
-                      <span v-if="s.continuation_tag" :title="s.continuation_detail || ''" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap border font-bold cursor-help', (s.continuation_score || 0) >= 4 ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300' : 'bg-violet-50 text-violet-700 border-violet-200']">{{ s.continuation_tag }}</span>
+                      <span v-if="s.continuation_tag" :title="s.continuation_detail || ''" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap border cursor-help', contBadgeClass(s.continuation_score)]">{{ s.continuation_tag }}</span>
                       <span v-if="s.daily_tag" class="px-2 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0] font-semibold">{{ s.daily_tag }}</span>
                       <span v-if="s.sector_chan_tag" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', sectorTagClass(s.sector_chan_tag)]">{{ s.sector_chan_tag }}</span>
                       <span v-for="wt in (s.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
@@ -710,7 +725,7 @@
               <div class="flex items-center gap-1 flex-wrap text-[11px]">
                 <span :class="['px-1.5 py-0.5 rounded', buyTagClass(s.buy_type)]">{{ s.buy_type }}·{{ s.buy_strength }}</span>
                 <span v-if="s.high_win_buy" class="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆高胜率</span>
-                <span v-if="s.continuation_tag" :class="['px-1.5 py-0.5 rounded border font-bold', (s.continuation_score || 0) >= 4 ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300' : 'bg-violet-50 text-violet-700 border-violet-200']">{{ s.continuation_tag }}</span>
+                <span v-if="s.continuation_tag" :class="['px-1.5 py-0.5 rounded border', contBadgeClass(s.continuation_score)]">{{ s.continuation_tag }}</span>
                 <span v-if="s.daily_tag" class="px-1.5 py-0.5 rounded bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0] font-semibold">{{ s.daily_tag }}</span>
                 <span v-if="s.sector_chan_tag" :class="['px-1.5 py-0.5 rounded', sectorTagClass(s.sector_chan_tag)]">{{ s.sector_chan_tag }}</span>
                 <span v-for="wt in (s.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
@@ -941,6 +956,48 @@
       </button>
     </nav>
 
+    <!-- V3.3 Score Rule Modal -->
+    <div
+      v-if="showScoreRuleModal"
+      @click.self="showScoreRuleModal = false"
+      class="fixed inset-0 z-[100] bg-slate-900/50 backdrop-blur-[1px] flex items-center justify-center p-4"
+    >
+      <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-2xl max-w-md w-full p-5 shadow-2xl text-xs text-slate-700 dark:text-slate-200 space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-2.5">
+          <div class="font-bold text-sm text-slate-900 dark:text-slate-100 flex items-center gap-1.5">
+            <span class="w-5 h-5 rounded-full bg-blue-600 text-white text-[11px] inline-flex items-center justify-center">!</span>
+            V3.3 统一总分规则（满分 100 分）
+          </div>
+          <button @click="showScoreRuleModal = false" class="text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 text-base leading-none px-1">×</button>
+        </div>
+        <p class="text-[11px] text-slate-500 dark:text-slate-400 leading-relaxed">
+          基于 2,987 只 A 股 15 个月实测（含 999 只盲测新股）配平权重，一键选股直接按总分从高到低排序，鼠标悬停具体分数可看该股明细。
+        </p>
+        <div class="space-y-2">
+          <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
+            <div class="font-bold text-slate-800 dark:text-slate-100">① 买点结构（最高 28 分）</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">三买回踩不破 28 · 三买强势 26 · 二买中枢之上 24</div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
+            <div class="font-bold text-slate-800 dark:text-slate-100">② 均线与大周期趋势（最高 26 分）</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">均线多头(MA20&gt;60&gt;120) +10 · 站上MA120 +6（破位-10）· MACD红柱/零上 +6 · 日线强共振 +4</div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
+            <div class="font-bold text-slate-800 dark:text-slate-100">③ 量价黄金区（最高 16 分）</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">KDJ-J(50~85) +8（&gt;85追高 -6）· BOLL(0.50~0.85) +8（&gt;0.9 -5）</div>
+          </div>
+          <div class="p-2.5 rounded-lg bg-fuchsia-50/70 dark:bg-fuchsia-950/30 border border-fuchsia-200/70 dark:border-fuchsia-900/50">
+            <div class="font-bold text-fuchsia-800 dark:text-fuchsia-300">④ 延续性 5 因子（最高 30 分）</div>
+            <div class="text-[11px] text-fuchsia-700/90 dark:text-fuchsia-300/90 mt-0.5">板块三买/二买 +10（之上 +4）· 窄中枢&lt;3% +6 · 贴上沿≤3%/≤5% +6/+4 · 量比≥0.85 +4 · 创业/科创弹性 +4</div>
+          </div>
+        </div>
+        <div class="pt-1 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-[11px]">
+          <span class="text-slate-500 dark:text-slate-400">梯队参考：<b class="text-rose-600">92+ 王炸</b> · <b class="text-blue-600">85~91 优选</b> · <b class="text-slate-600 dark:text-slate-300">80~84 观察</b></span>
+          <button @click="showScoreRuleModal = false" class="px-3 py-1 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700">知道了</button>
+        </div>
+      </div>
+    </div>
+
     <!-- Toast Notification -->
     <div
       v-if="toastMsg"
@@ -968,6 +1025,14 @@ const autoRefresh = ref(isTradingHours());
 const refreshing = ref(false);
 const lastUpdated = ref('');
 const showGuideModal = ref(false);
+const showScoreRuleModal = ref(false);
+
+function contBadgeClass(score?: number) {
+  const s = score || 0;
+  if (s >= 4) return 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300 font-bold';
+  if (s === 3) return 'bg-violet-50 text-violet-700 border-violet-200 font-bold';
+  return 'bg-slate-100 text-slate-500 border-slate-200 font-medium';
+}
 
 // Light / Dark Theme Toggle
 const isDark = ref(localStorage.getItem('chan_theme') === 'dark');

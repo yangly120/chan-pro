@@ -370,7 +370,7 @@ async def analyze_stocks_batch(items: list[dict[str, Any]], period: str = "m30")
             if sec_tag:
                 a["sector_chan_tag"] = sec_tag
 
-            sc = calc_tech_score(a, daily_tag, sec_tag)
+            sc = calc_tech_score(a, daily_tag, sec_tag, code)
             cont = calc_continuation_indicator(a, code, sec_tag)
             if cont["tag"]:
                 a["continuation_tag"] = cont["tag"]
@@ -446,7 +446,7 @@ async def get_kline_detail(
             if sector_tag:
                 a["sector_chan_tag"] = sector_tag
 
-    sc = calc_tech_score(a, daily_tag, sector_tag)
+    sc = calc_tech_score(a, daily_tag, sector_tag, code)
     cont = calc_continuation_indicator(a, code, sector_tag)
     if cont["tag"]:
         a["continuation_tag"] = cont["tag"]
