@@ -440,7 +440,7 @@ async function loadAndRender(_skipBtReset = false, customZoom?: { start: number;
             yAxis: box.zd,
             xAxis: box.start_date,
             itemStyle: { color: 'rgba(37,99,235,0.12)', borderColor: '#2563eb', borderWidth: 1.5, borderType: 'dashed' },
-            label: { show: true, position: 'insideTopLeft', color: '#1d4ed8', fontSize: 10, fontWeight: 'bold' },
+            label: { show: false },
           },
           { yAxis: box.zg, xAxis: box.end_date },
         ]);
