@@ -964,7 +964,7 @@
         <div class="space-y-2">
           <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
             <div class="font-bold text-slate-800 dark:text-slate-100">① 买点结构与日线（最高 20 分）</div>
-            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">三买 12 / 二买 6 · 日线中枢之上强共振 +8（中枢内 +4）</div>
+            <div class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">三买 12 / 强二买 10（普通二买 6）· 日线中枢之上强共振 +8（中枢内 +4）</div>
           </div>
           <div class="p-2.5 rounded-lg bg-slate-50 dark:bg-slate-800/70">
             <div class="font-bold text-slate-800 dark:text-slate-100">② 均线与 MACD 趋势（最高 26 分）</div>

@@ -87,6 +87,7 @@ def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: s
     if not a or not a.get("buy_type"):
         return {"score": None, "detail": ""}
     buy_type = a["buy_type"]
+    buy_strength = a.get("buy_strength") or ""
     zs_w = float(a.get("zs_width_pct") or 0.0)
     bp = float(a.get("boll_pos") if a.get("boll_pos") is not None else 0.5)
     jj = float(a.get("kdj_j") if a.get("kdj_j") is not None else 50.0)
@@ -94,7 +95,7 @@ def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: s
     r5 = float(a.get("ret5_pct") if a.get("ret5_pct") is not None else 0.0)
 
     # 1. Structure & Daily (max 20)
-    s_struct = 12.0 if buy_type == "三买" else (6.0 if buy_type == "二买" else 2.0)
+    s_struct = 12.0 if buy_type == "三买" else (10.0 if (buy_type == "二买" and "中枢之上" in buy_strength) else (6.0 if buy_type == "二买" else 2.0))
     if "强共振" in daily_tag:
         s_struct += 8.0
     elif "共振" in daily_tag:
@@ -367,14 +368,14 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
     if pnl_pct is not None and pnl_pct <= hard_sl:
         sell_badge = f"🔴 触发{int(hard_sl)}%硬止损 · 严禁死扛"
         sell_level = "danger"
-    elif top_div and (recent_top or (cur_hist < prev_hist and cur_hist <= 0)):
+    elif period == "day" and top_div and (recent_top or (cur_hist < prev_hist and cur_hist <= 0)):
         sell_badge = "🔴 顶背驰一卖 · 建议离场" if (pnl_pct is not None and pnl_pct < 0) else "🔴 顶背驰一卖 · 建议止盈"
         sell_level = "danger"
     elif cur_px < zd and not bottom_div:
         sell_badge = "🔴 跌破中枢下沿 · 建议止损"
         sell_level = "danger"
     elif top_div:
-        sell_badge = "🟡 警惕顶背驰 · 逢高减仓"
+        sell_badge = "🟡 30m顶背驰 · 留意回撤（按保本/移动止盈）" if period != "day" else "🟡 警惕顶背驰 · 逢高减仓"
         sell_level = "warn"
     elif cur_px > zg:
         sell_badge = "🟢 趋势持股 · 中枢之上"
@@ -414,7 +415,7 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
             ):
                 pb_low = strokes[zs["end_stroke"]]["end_px"]
 
-            if pb_low is not None and pb_low >= zg * 0.99 and pb_low <= cur_px <= zg * 1.15:
+            if pb_low is not None and pb_low >= zg * 0.99 and pb_low <= cur_px <= zg * 1.10 and cur_px >= prev_px * 0.995:
                 buy_type, buy_strength = "三买", "突破中枢回踩不破"
             elif zs["end_idx"] >= n - 45:
                 post_high = max(highs[zs["end_idx"] :])
