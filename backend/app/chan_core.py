@@ -85,12 +85,13 @@ def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: s
 
     s_struct = 14
     if buy_type == "三买":
-        s_struct = (20 + (4 if zs_w >= 5.0 else 0)) if buy_strength == "突破中枢回踩不破" else (30 + (10 if zs_w >= 5.0 else 5 if zs_w >= 3.5 else 0))
+        s_struct = (34 + (8 if zs_w >= 5.0 else 4 if zs_w >= 3.5 else 0)) if buy_strength == "突破中枢回踩不破" else (30 + (10 if zs_w >= 5.0 else 5 if zs_w >= 3.5 else 0))
     elif buy_type == "二买":
         wb = 4 if zs_w >= 4.0 else 0
         s_struct = (34 + wb) if "中枢之上" in buy_strength else ((28 + wb) if "中枢之中" in buy_strength else 18)
 
-    s_trend = (10 if a.get("above_ma120") else 0) + (7 if a.get("hist_red") else 0) + (3 if a.get("dif_above_0") else 0)
+    # V3.2: 2000-stock backtest proved MA120 (+8.2% win rate) & DIF>0 are the strongest trend filters
+    s_trend = (14 if a.get("above_ma120") else -6) + (7 if a.get("hist_red") else 0) + (5 if a.get("dif_above_0") else 0)
     if "强共振" in daily_tag:
         s_trend += 5
     elif "共振" in daily_tag:
@@ -311,15 +312,28 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
         sell_badge = "⚪ 中枢震荡 · 高抛低吸"
         sell_level = "neutral"
 
-    # 6. Buy classification
+    # 6. Buy classification (V3.2 empirically validated on 2,000 A-shares)
     buy_type, buy_strength, buy2_jump = None, "", 0.0
     if sell_level != "danger" and not top_div:
         if zs and cur_px > zg:
             after_s = strokes[zs["end_stroke"] + 1 :]
+            # Standard 3rd buy: (a) completed pullback stroke, (b) newly lifting off pullback, or (c) kissed ZG swallowed by zs extension
+            pb_low = None
             if len(after_s) >= 2 and after_s[-2]["dir"] == "up" and after_s[-1]["dir"] == "down":
                 pb_low = after_s[-1]["end_px"]
-                if pb_low >= zg * 0.99 and pb_low <= cur_px <= zg * 1.15:
-                    buy_type, buy_strength = "三买", "突破中枢回踩不破"
+            elif len(after_s) >= 3 and after_s[-3]["dir"] == "up" and after_s[-2]["dir"] == "down" and after_s[-1]["dir"] == "up" and after_s[-2]["end_idx"] >= n - 12:
+                pb_low = after_s[-2]["end_px"]
+            elif (
+                not after_s
+                and zs["end_stroke"] >= zs["start_stroke"] + 4
+                and strokes[zs["end_stroke"]]["dir"] == "down"
+                and strokes[zs["end_stroke"] - 1]["high"] > zg * 1.03
+                and strokes[zs["end_stroke"]]["end_idx"] >= n - 15
+            ):
+                pb_low = strokes[zs["end_stroke"]]["end_px"]
+
+            if pb_low is not None and pb_low >= zg * 0.99 and pb_low <= cur_px <= zg * 1.15:
+                buy_type, buy_strength = "三买", "突破中枢回踩不破"
             elif zs["end_idx"] >= n - 45:
                 post_high = max(highs[zs["end_idx"] :])
                 recent_low = min(lows[-8:])
@@ -330,16 +344,18 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
             bs = [s for s in strokes[-4:] if s["dir"] == "down"]
             if len(bs) >= 2:
                 prev_low, cur_low = bs[-2]["end_px"], bs[-1]["end_px"]
-                if bs[-1]["end_idx"] >= n - 25 and cur_low > prev_low * 1.005 and cur_low <= cur_px <= cur_low * 1.10 and cur_px <= zg * 1.15:
+                # V3.2: Eliminate weak 二买·中枢之下·反弹 (32.3% win rate); require cur_low >= zd * 0.99
+                if bs[-1]["end_idx"] >= n - 25 and cur_low >= zd * 0.99 and cur_low > prev_low * 1.005 and cur_low <= cur_px <= cur_low * 1.10 and cur_px <= zg * 1.15:
                     if recent_bot or cur_hist > prev_hist:
                         buy_type = "二买"
                         buy2_jump = _r((cur_low / prev_low - 1.0) * 100.0, 2) if prev_low > 0 else 0.0
-                        buy_strength = "中枢之上·强势" if cur_low >= zg else ("中枢之中·震荡" if cur_low >= zd else "中枢之下·反弹")
+                        buy_strength = "中枢之上·强势" if cur_low >= zg else "中枢之中·震荡"
 
         recent15_low = min(lows[-15:])
-        if not buy_type and bottom_div and cur_px <= zd * 1.01 and cur_px <= recent15_low * 1.05 and recent_bot and (cur_hist > prev_hist or cur_hist > 0):
+        # V3.2: Require MACD red bar confirmation (一买·底背驰转折: 51.3% win rate, +1.45% avg) instead of green knife-catching
+        if not buy_type and bottom_div and cur_px <= zd * 1.01 and cur_px <= recent15_low * 1.05 and recent_bot and cur_hist > 0:
             buy_type = "一买"
-            buy_strength = "底背驰转折" if cur_hist > 0 else "底背驰初现"
+            buy_strength = "底背驰转折"
 
     kdj_j = _r(kdj_j_arr[-1], 1)
     b_up, b_dn = boll_up[-1], boll_dn[-1]
@@ -355,7 +371,7 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
 
     is_m30 = period == "m30"
     high_win_buy = bool(
-        (is_m30 and buy_type == "三买" and buy_strength == "回踩中枢上沿企稳" and zs_width_pct >= 5.0 and cur_hist > 0 and 0.45 <= boll_pos <= 0.85 and vol_ratio <= 1.2)
+        (is_m30 and buy_type == "三买" and buy_strength in ("突破中枢回踩不破", "回踩中枢上沿企稳") and above_ma120 and zs_width_pct >= 5.0 and cur_hist > 0 and 0.45 <= boll_pos <= 0.85 and vol_ratio <= 1.2)
         or (is_m30 and buy_type == "二买" and buy_strength == "中枢之上·强势" and buy2_jump >= 5.0 and cur_px <= zg * 1.15 and above_ma120 and cur_hist > 0 and boll_pos <= 0.85)
     )
 

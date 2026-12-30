@@ -9,7 +9,7 @@
             <span class="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white inline-flex items-center justify-center text-sm shadow-sm">📈</span>
             <span class="hidden sm:inline-flex items-center font-extrabold text-[15px] tracking-tight text-slate-900 dark:text-slate-100">
               缠论看板
-              <span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 font-bold border border-blue-100 dark:border-blue-800/60">Pro V3.1</span>
+              <span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 font-bold border border-blue-100 dark:border-blue-800/60">Pro V3.2</span>
             </span>
           </div>
 
