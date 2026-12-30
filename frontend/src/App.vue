@@ -287,6 +287,7 @@
                         {{ h.sig.buy_type }}·{{ h.sig.buy_strength }}
                       </span>
                       <span v-if="h.sig?.high_win_buy" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
+                      <span v-if="h.sig?.continuation_tag" :title="h.sig.continuation_detail || ''" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap border font-bold cursor-help', (h.sig.continuation_score || 0) >= 4 ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300' : 'bg-violet-50 text-violet-700 border-violet-200']">{{ h.sig.continuation_tag }}</span>
                       <span v-if="h.sig?.daily_tag" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap border font-semibold', (h.sig.daily_tag.includes('顶背驰') || h.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ h.sig.daily_tag }}</span>
                       <span v-if="h.sig?.sector_chan_tag" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap', sectorTagClass(h.sig.sector_chan_tag)]">{{ h.sig.sector_chan_tag }}</span>
                       <span v-if="h.cost_price > 0 && h.pnlPct >= 8" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-200 font-bold" title="已进入 V3.3 不封顶主升段：从最高点回撤 5% 或出顶背驰再止盈">🚀 浮盈≥8%·回撤5%止盈</span>
@@ -365,6 +366,7 @@
                 <span v-if="h.sig?.sell_badge" :class="['px-1.5 py-0.5 rounded', sellBadgeClass(h.sig.sell_level)]">{{ h.sig.sell_badge }}</span>
                 <span v-if="h.sig?.buy_type" :class="['px-1.5 py-0.5 rounded', buyTagClass(h.sig.buy_type)]">{{ h.sig.buy_type }}·{{ h.sig.buy_strength }}</span>
                 <span v-if="h.sig?.high_win_buy" class="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆高胜率</span>
+                <span v-if="h.sig?.continuation_tag" :class="['px-1.5 py-0.5 rounded border font-bold', (h.sig.continuation_score || 0) >= 4 ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300' : 'bg-violet-50 text-violet-700 border-violet-200']">{{ h.sig.continuation_tag }}</span>
                 <span v-if="h.sig?.daily_tag" :class="['px-1.5 py-0.5 rounded border font-semibold', (h.sig.daily_tag.includes('顶背驰') || h.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ h.sig.daily_tag }}</span>
                 <span v-if="h.sig?.sector_chan_tag" :class="['px-1.5 py-0.5 rounded', sectorTagClass(h.sig.sector_chan_tag)]">{{ h.sig.sector_chan_tag }}</span>
                 <span v-if="h.cost_price > 0 && h.pnlPct >= 8" class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold">🚀 浮盈≥8%·回撤5%止盈</span>
@@ -480,6 +482,7 @@
                       <span v-if="w.sig?.buy_type" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', buyTagClass(w.sig.buy_type)]">{{ w.sig.buy_type }}·{{ w.sig.buy_strength }}</span>
                       <span v-else-if="w.sig?.sell_badge" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', sellBadgeClass(w.sig.sell_level)]">{{ watchStatusLabel(w.sig.sell_badge) }}</span>
                       <span v-if="w.sig?.high_win_buy" class="px-2 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
+                      <span v-if="w.sig?.continuation_tag" :title="w.sig.continuation_detail || ''" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap border font-bold cursor-help', (w.sig.continuation_score || 0) >= 4 ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300' : 'bg-violet-50 text-violet-700 border-violet-200']">{{ w.sig.continuation_tag }}</span>
                       <span v-if="w.sig?.daily_tag" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap border font-semibold', (w.sig.daily_tag.includes('顶背驰') || w.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ w.sig.daily_tag }}</span>
                       <span v-if="w.sig?.sector_chan_tag" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', sectorTagClass(w.sig.sector_chan_tag)]">{{ w.sig.sector_chan_tag }}</span>
                       <span v-for="wt in (w.sig?.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
@@ -537,6 +540,7 @@
               <div class="flex items-center gap-1 flex-wrap text-[11px]">
                 <span v-if="w.sig?.buy_type" :class="['px-1.5 py-0.5 rounded', buyTagClass(w.sig.buy_type)]">{{ w.sig.buy_type }}·{{ w.sig.buy_strength }}</span>
                 <span v-if="w.sig?.high_win_buy" class="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆高胜率</span>
+                <span v-if="w.sig?.continuation_tag" :class="['px-1.5 py-0.5 rounded border font-bold', (w.sig.continuation_score || 0) >= 4 ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300' : 'bg-violet-50 text-violet-700 border-violet-200']">{{ w.sig.continuation_tag }}</span>
                 <span v-if="w.sig?.daily_tag" :class="['px-1.5 py-0.5 rounded border font-semibold', (w.sig.daily_tag.includes('顶背驰') || w.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ w.sig.daily_tag }}</span>
                 <span v-if="w.sig?.sector_chan_tag" :class="['px-1.5 py-0.5 rounded', sectorTagClass(w.sig.sector_chan_tag)]">{{ w.sig.sector_chan_tag }}</span>
                 <span v-for="wt in (w.sig?.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
@@ -646,6 +650,7 @@
                     <div class="flex items-center gap-1 flex-wrap">
                       <span :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', buyTagClass(s.buy_type)]">{{ s.buy_type }}·{{ s.buy_strength }}</span>
                       <span v-if="s.high_win_buy" class="px-2 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
+                      <span v-if="s.continuation_tag" :title="s.continuation_detail || ''" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap border font-bold cursor-help', (s.continuation_score || 0) >= 4 ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300' : 'bg-violet-50 text-violet-700 border-violet-200']">{{ s.continuation_tag }}</span>
                       <span v-if="s.daily_tag" class="px-2 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0] font-semibold">{{ s.daily_tag }}</span>
                       <span v-if="s.sector_chan_tag" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', sectorTagClass(s.sector_chan_tag)]">{{ s.sector_chan_tag }}</span>
                       <span v-for="wt in (s.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
@@ -705,6 +710,7 @@
               <div class="flex items-center gap-1 flex-wrap text-[11px]">
                 <span :class="['px-1.5 py-0.5 rounded', buyTagClass(s.buy_type)]">{{ s.buy_type }}·{{ s.buy_strength }}</span>
                 <span v-if="s.high_win_buy" class="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆高胜率</span>
+                <span v-if="s.continuation_tag" :class="['px-1.5 py-0.5 rounded border font-bold', (s.continuation_score || 0) >= 4 ? 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300' : 'bg-violet-50 text-violet-700 border-violet-200']">{{ s.continuation_tag }}</span>
                 <span v-if="s.daily_tag" class="px-1.5 py-0.5 rounded bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0] font-semibold">{{ s.daily_tag }}</span>
                 <span v-if="s.sector_chan_tag" :class="['px-1.5 py-0.5 rounded', sectorTagClass(s.sector_chan_tag)]">{{ s.sector_chan_tag }}</span>
                 <span v-for="wt in (s.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>

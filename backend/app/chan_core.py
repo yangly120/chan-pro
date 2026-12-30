@@ -128,6 +128,40 @@ def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: s
     return {"score": total, "detail": detail}
 
 
+def calc_continuation_indicator(a: dict[str, Any] | None, code: str = "", sector_tag: str = "") -> dict[str, Any]:
+    """
+    V3.3 5-Factor Continuation Indicator (mined from 708 V3.3 trades across 1,988 stocks x 15 months):
+      1. 板块三买/板块二买 (+1)
+      2. 窄中枢紧凑蓄势 <3% (+1)
+      3. 紧贴中枢上沿 <=5% (+1)
+      4. 有量能点火 vol_ratio >= 0.85 (+1)
+      5. 高弹性股性 创业/科创 (+1)
+    """
+    if not a or not a.get("buy_type"):
+        return {"score": 0, "tag": "", "detail": ""}
+    hits: list[str] = []
+    if sector_tag in ("板块三买", "板块二买"):
+        hits.append(sector_tag)
+    zs_w = float(a.get("zs_width_pct") or 0.0)
+    if 0 < zs_w < 3.0:
+        hits.append(f"窄中枢({zs_w}%)")
+    zg = float((a.get("zhongshu") or {}).get("zg") or 0.0)
+    px = float(a.get("price") or 0.0)
+    if zg > 0 and px > 0 and ((px / zg) - 1.0) * 100.0 <= 5.0:
+        hits.append("贴上沿≤5%")
+    vr = float(a.get("vol_ratio") or 0.0)
+    if vr >= 0.85:
+        hits.append(f"有量能({vr})")
+    c = str(code or "")
+    if c.startswith(("30", "688")):
+        hits.append("创业弹性" if c.startswith("30") else "科创弹性")
+
+    cnt = len(hits)
+    tag = f"🔥 极强延续({cnt}/5)" if cnt >= 4 else (f"⚡ 强延续({cnt}/5)" if cnt == 3 else "")
+    detail = f"延续性因子 {cnt}/5：{' · '.join(hits)}" if hits else ""
+    return {"score": cnt, "tag": tag, "detail": detail}
+
+
 def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_price: float = 0.0, include_chart: bool = False) -> dict[str, Any] | None:
     n = len(bars)
     if n < 40:

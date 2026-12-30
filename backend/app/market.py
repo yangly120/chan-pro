@@ -6,7 +6,7 @@ from typing import Any
 
 import httpx
 
-from .chan_core import analyze_chan_full, calc_tech_score
+from .chan_core import analyze_chan_full, calc_continuation_indicator, calc_tech_score
 from .monitor import to_symbol
 from .screener import _build_sector_kline, _fetch_all_quotes, _sector_chan_cache, load_stock_list
 
@@ -371,6 +371,11 @@ async def analyze_stocks_batch(items: list[dict[str, Any]], period: str = "m30")
                 a["sector_chan_tag"] = sec_tag
 
             sc = calc_tech_score(a, daily_tag, sec_tag)
+            cont = calc_continuation_indicator(a, code, sec_tag)
+            if cont["tag"]:
+                a["continuation_tag"] = cont["tag"]
+                a["continuation_detail"] = cont["detail"]
+                a["continuation_score"] = cont["score"]
             results[code] = {
                 "price": q.get("price") or a["price"],
                 "pct": q.get("pct_chg", 0),
@@ -442,6 +447,11 @@ async def get_kline_detail(
                 a["sector_chan_tag"] = sector_tag
 
     sc = calc_tech_score(a, daily_tag, sector_tag)
+    cont = calc_continuation_indicator(a, code, sector_tag)
+    if cont["tag"]:
+        a["continuation_tag"] = cont["tag"]
+        a["continuation_detail"] = cont["detail"]
+        a["continuation_score"] = cont["score"]
     return {
         "ok": True,
         "analysis": a,

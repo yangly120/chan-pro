@@ -10,7 +10,7 @@ from typing import Any
 
 import httpx
 
-from .chan_core import analyze_chan_full, calc_tech_score
+from .chan_core import analyze_chan_full, calc_continuation_indicator, calc_tech_score
 from .config import FRONTEND_DIST_DIR, PROJECT_ROOT
 from .monitor import to_symbol
 
@@ -344,6 +344,7 @@ async def _run_screen_job(job_id: str, period: str, require_resonance: bool, sec
                             if (ts["score"] or 0) < 80:
                                 pass
                             else:
+                                cont = calc_continuation_indicator(a, q["code"], sec_tag)
                                 hits.append(
                                     {
                                         "code": q["code"],
@@ -361,6 +362,9 @@ async def _run_screen_job(job_id: str, period: str, require_resonance: bool, sec
                                         "score_detail": ts["detail"],
                                         "daily_tag": daily_tag,
                                         "high_win_buy": a["high_win_buy"],
+                                        "continuation_tag": cont["tag"],
+                                        "continuation_detail": cont["detail"],
+                                        "continuation_score": cont["score"],
                                         "vol_ratio": a["vol_ratio"],
                                         "boll_pos": a["boll_pos"],
                                         "kdj_j": a["kdj_j"],
@@ -376,7 +380,7 @@ async def _run_screen_job(job_id: str, period: str, require_resonance: bool, sec
                     job["pct"] = 42 + round(56 * done / max(len(scan_pool), 1))
 
             await asyncio.gather(*(_scan_stock(q) for q in scan_pool))
-            hits.sort(key=lambda x: (1 if x["high_win_buy"] else 0, x["tech_score"] or 0, x["amount_yi"]), reverse=True)
+            hits.sort(key=lambda x: (1 if x["high_win_buy"] else 0, x["tech_score"] or 0, x.get("continuation_score") or 0, x["amount_yi"]), reverse=True)
 
             cst_now = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d %H:%M")
             result = {
