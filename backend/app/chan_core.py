@@ -125,10 +125,10 @@ def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: s
 
     # 4. 5-Factor Continuation Score (max 36, aligned with 999-stock OOS blind test)
     s_cont = 0
-    cont_hits = 0
+    cont_hits: list[str] = []
     if sector_tag in ("板块三买", "板块二买"):
         s_cont += 10
-        cont_hits += 1
+        cont_hits.append(sector_tag)
     elif sector_tag == "板块中枢之上":
         s_cont += 4
     elif sector_tag and ("顶背驰" in sector_tag or "破位" in sector_tag):
@@ -136,7 +136,7 @@ def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: s
 
     if 0 < zs_w < 3.0:
         s_cont += 6
-        cont_hits += 1
+        cont_hits.append(f"窄中枢({zs_w}%)")
     elif 3.0 <= zs_w <= 5.0:
         s_cont += 2
 
@@ -146,24 +146,28 @@ def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: s
         dist_zg = ((px / zg) - 1.0) * 100.0
         if dist_zg <= 3.0:
             s_cont += 6
-            cont_hits += 1
+            cont_hits.append("贴上沿≤3%")
         elif dist_zg <= 5.0:
             s_cont += 4
-            cont_hits += 1
+            cont_hits.append("贴上沿≤5%")
 
     if vr >= 0.85:
         s_cont += 4
-        cont_hits += 1
+        cont_hits.append(f"有量能({vr})")
 
     if str(code or "").startswith(("30", "688")):
         s_cont += 4
-        cont_hits += 1
+        cont_hits.append("创业弹性" if str(code).startswith("30") else "科创弹性")
 
-    if cont_hits >= 4:
+    if len(cont_hits) >= 4:
         s_cont += 6
 
     total = max(0, min(100, round(s_struct + s_trend + s_vp + s_cont)))
-    detail = f"结构{s_struct} + 趋势{s_trend} + 量价{s_vp} + 延续{s_cont if s_cont >= 0 else f'({s_cont})'} = {total}分"
+    extra = []
+    if a.get("high_win_buy"):
+        extra.append("高胜率形态")
+    extra.append(f"延续{len(cont_hits)}/5" + (f"({'·'.join(cont_hits)})" if cont_hits else ""))
+    detail = f"结构{s_struct} + 趋势{s_trend} + 量价{s_vp} + 延续{s_cont if s_cont >= 0 else f'({s_cont})'} = {total}分 | {' · '.join(extra)}"
     return {"score": total, "detail": detail}
 
 

@@ -291,8 +291,6 @@
                       <span v-if="h.sig?.buy_type" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap', buyTagClass(h.sig.buy_type)]">
                         {{ h.sig.buy_type }}·{{ h.sig.buy_strength }}
                       </span>
-                      <span v-if="h.sig?.high_win_buy" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
-                      <span v-if="h.sig?.continuation_tag" :title="h.sig.continuation_detail || ''" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap border cursor-help', contBadgeClass(h.sig.continuation_score)]">{{ h.sig.continuation_tag }}</span>
                       <span v-if="h.sig?.daily_tag" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap border font-semibold', (h.sig.daily_tag.includes('顶背驰') || h.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ h.sig.daily_tag }}</span>
                       <span v-if="h.sig?.sector_chan_tag" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap', sectorTagClass(h.sig.sector_chan_tag)]">{{ h.sig.sector_chan_tag }}</span>
                       <span v-if="h.cost_price > 0 && h.pnlPct >= 8" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-200 font-bold" title="已进入 V3.3 不封顶主升段：从最高点回撤 5% 或出顶背驰再止盈">🚀 浮盈≥8%·回撤5%止盈</span>
@@ -370,8 +368,6 @@
               <div class="flex items-center gap-1 flex-wrap text-[11px]">
                 <span v-if="h.sig?.sell_badge" :class="['px-1.5 py-0.5 rounded', sellBadgeClass(h.sig.sell_level)]">{{ h.sig.sell_badge }}</span>
                 <span v-if="h.sig?.buy_type" :class="['px-1.5 py-0.5 rounded', buyTagClass(h.sig.buy_type)]">{{ h.sig.buy_type }}·{{ h.sig.buy_strength }}</span>
-                <span v-if="h.sig?.high_win_buy" class="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆高胜率</span>
-                <span v-if="h.sig?.continuation_tag" :class="['px-1.5 py-0.5 rounded border', contBadgeClass(h.sig.continuation_score)]">{{ h.sig.continuation_tag }}</span>
                 <span v-if="h.sig?.daily_tag" :class="['px-1.5 py-0.5 rounded border font-semibold', (h.sig.daily_tag.includes('顶背驰') || h.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ h.sig.daily_tag }}</span>
                 <span v-if="h.sig?.sector_chan_tag" :class="['px-1.5 py-0.5 rounded', sectorTagClass(h.sig.sector_chan_tag)]">{{ h.sig.sector_chan_tag }}</span>
                 <span v-if="h.cost_price > 0 && h.pnlPct >= 8" class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold">🚀 浮盈≥8%·回撤5%止盈</span>
@@ -491,8 +487,6 @@
                     <div class="flex items-center gap-1 flex-wrap">
                       <span v-if="w.sig?.buy_type" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', buyTagClass(w.sig.buy_type)]">{{ w.sig.buy_type }}·{{ w.sig.buy_strength }}</span>
                       <span v-else-if="w.sig?.sell_badge" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', sellBadgeClass(w.sig.sell_level)]">{{ watchStatusLabel(w.sig.sell_badge) }}</span>
-                      <span v-if="w.sig?.high_win_buy" class="px-2 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
-                      <span v-if="w.sig?.continuation_tag" :title="w.sig.continuation_detail || ''" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap border cursor-help', contBadgeClass(w.sig.continuation_score)]">{{ w.sig.continuation_tag }}</span>
                       <span v-if="w.sig?.daily_tag" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap border font-semibold', (w.sig.daily_tag.includes('顶背驰') || w.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ w.sig.daily_tag }}</span>
                       <span v-if="w.sig?.sector_chan_tag" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', sectorTagClass(w.sig.sector_chan_tag)]">{{ w.sig.sector_chan_tag }}</span>
                       <span v-for="wt in (w.sig?.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
@@ -549,8 +543,6 @@
               </div>
               <div class="flex items-center gap-1 flex-wrap text-[11px]">
                 <span v-if="w.sig?.buy_type" :class="['px-1.5 py-0.5 rounded', buyTagClass(w.sig.buy_type)]">{{ w.sig.buy_type }}·{{ w.sig.buy_strength }}</span>
-                <span v-if="w.sig?.high_win_buy" class="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆高胜率</span>
-                <span v-if="w.sig?.continuation_tag" :class="['px-1.5 py-0.5 rounded border', contBadgeClass(w.sig.continuation_score)]">{{ w.sig.continuation_tag }}</span>
                 <span v-if="w.sig?.daily_tag" :class="['px-1.5 py-0.5 rounded border font-semibold', (w.sig.daily_tag.includes('顶背驰') || w.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ w.sig.daily_tag }}</span>
                 <span v-if="w.sig?.sector_chan_tag" :class="['px-1.5 py-0.5 rounded', sectorTagClass(w.sig.sector_chan_tag)]">{{ w.sig.sector_chan_tag }}</span>
                 <span v-for="wt in (w.sig?.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
@@ -664,8 +656,6 @@
                   <td class="py-2.5 px-3 max-w-[300px]">
                     <div class="flex items-center gap-1 flex-wrap">
                       <span :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', buyTagClass(s.buy_type)]">{{ s.buy_type }}·{{ s.buy_strength }}</span>
-                      <span v-if="s.high_win_buy" class="px-2 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
-                      <span v-if="s.continuation_tag" :title="s.continuation_detail || ''" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap border cursor-help', contBadgeClass(s.continuation_score)]">{{ s.continuation_tag }}</span>
                       <span v-if="s.daily_tag" class="px-2 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0] font-semibold">{{ s.daily_tag }}</span>
                       <span v-if="s.sector_chan_tag" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', sectorTagClass(s.sector_chan_tag)]">{{ s.sector_chan_tag }}</span>
                       <span v-for="wt in (s.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
@@ -724,8 +714,6 @@
               </div>
               <div class="flex items-center gap-1 flex-wrap text-[11px]">
                 <span :class="['px-1.5 py-0.5 rounded', buyTagClass(s.buy_type)]">{{ s.buy_type }}·{{ s.buy_strength }}</span>
-                <span v-if="s.high_win_buy" class="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆高胜率</span>
-                <span v-if="s.continuation_tag" :class="['px-1.5 py-0.5 rounded border', contBadgeClass(s.continuation_score)]">{{ s.continuation_tag }}</span>
                 <span v-if="s.daily_tag" class="px-1.5 py-0.5 rounded bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0] font-semibold">{{ s.daily_tag }}</span>
                 <span v-if="s.sector_chan_tag" :class="['px-1.5 py-0.5 rounded', sectorTagClass(s.sector_chan_tag)]">{{ s.sector_chan_tag }}</span>
                 <span v-for="wt in (s.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
@@ -1026,13 +1014,6 @@ const refreshing = ref(false);
 const lastUpdated = ref('');
 const showGuideModal = ref(false);
 const showScoreRuleModal = ref(false);
-
-function contBadgeClass(score?: number) {
-  const s = score || 0;
-  if (s >= 4) return 'bg-fuchsia-50 text-fuchsia-700 border-fuchsia-300 font-bold';
-  if (s === 3) return 'bg-violet-50 text-violet-700 border-violet-200 font-bold';
-  return 'bg-slate-100 text-slate-500 border-slate-200 font-medium';
-}
 
 // Light / Dark Theme Toggle
 const isDark = ref(localStorage.getItem('chan_theme') === 'dark');
@@ -1363,7 +1344,7 @@ const watchBaseRows = computed(() => {
 const watchPills = computed(() => {
   const list = watchBaseRows.value;
   return [
-    { id: 'high_win' as const, label: '🏆 高胜率精选', count: list.filter((w) => w.sig?.high_win_buy && (w.score || 0) >= 80).length },
+    { id: 'high_win' as const, label: '🔥 85分以上精选', count: list.filter((w) => (w.score || 0) >= 85).length },
     { id: 'safe_buy' as const, label: '三买/强二买', count: list.filter((w) => w.sig?.buy_type === '三买' || w.sig?.buy_type === '二买').length },
     { id: '三买' as const, label: '三买', count: list.filter((w) => w.sig?.buy_type === '三买').length },
     { id: '二买' as const, label: '强二买', count: list.filter((w) => w.sig?.buy_type === '二买').length },
@@ -1374,7 +1355,7 @@ const watchPills = computed(() => {
 
 const filteredWatchRows = computed(() => {
   const list = watchBaseRows.value;
-  if (watchPill.value === 'high_win') return list.filter((w) => w.sig?.high_win_buy && (w.score || 0) >= 80);
+  if (watchPill.value === 'high_win') return list.filter((w) => (w.score || 0) >= 85);
   if (watchPill.value === 'safe_buy') return list.filter((w) => w.sig?.buy_type === '三买' || w.sig?.buy_type === '二买');
   if (watchPill.value === '三买') return list.filter((w) => w.sig?.buy_type === '三买');
   if (watchPill.value === '二买') return list.filter((w) => w.sig?.buy_type === '二买');
@@ -1404,7 +1385,7 @@ const screenBaseRows = computed(() => {
 const screenFilters = computed(() => {
   const list = screenBaseRows.value;
   return [
-    { id: 'highwin' as const, label: '🏆 高胜率精选', count: list.filter((x) => x.high_win_buy && (x.tech_score || 0) >= 80).length },
+    { id: 'highwin' as const, label: '🔥 85分以上精选', count: list.filter((x) => (x.tech_score || 0) >= 85).length },
     { id: 'buy3' as const, label: '纯三买', count: list.filter((x) => x.buy_type === '三买').length },
     { id: 'buy2' as const, label: '强二买', count: list.filter((x) => x.buy_type === '二买').length },
     { id: 'daily' as const, label: '日线强共振', count: list.filter((x) => String(x.daily_tag || '').includes('强共振')).length },
@@ -1414,7 +1395,7 @@ const screenFilters = computed(() => {
 
 const filteredScreenRows = computed(() => {
   const list = screenBaseRows.value;
-  if (screenFilter.value === 'highwin') return list.filter((x) => x.high_win_buy && (x.tech_score || 0) >= 80);
+  if (screenFilter.value === 'highwin') return list.filter((x) => (x.tech_score || 0) >= 85);
   if (screenFilter.value === 'buy23') return list.filter((x) => x.buy_type === '三买' || x.buy_type === '二买');
   if (screenFilter.value === 'buy3') return list.filter((x) => x.buy_type === '三买');
   if (screenFilter.value === 'buy2') return list.filter((x) => x.buy_type === '二买');
