@@ -385,10 +385,17 @@ async def analyze_stocks_batch(items: list[dict[str, Any]], period: str = "m30")
     return {"results": results, "warming": any_warming[0]}
 
 
-async def get_kline_detail(code: str, period: str = "m30", cost_price: float = 0.0, is_index: bool = False) -> dict[str, Any]:
-    count = 180 if period == "day" else 240
+async def get_kline_detail(
+    code: str,
+    period: str = "m30",
+    cost_price: float = 0.0,
+    is_index: bool = False,
+    count: int = 0,
+) -> dict[str, Any]:
+    default_cnt = 200 if period == "day" else 240
+    req_cnt = max(120, min(640, int(count))) if count and count > 0 else default_cnt
     bars, q_map = await asyncio.gather(
-        fetch_kline_bars(code, period, count, is_raw_symbol=is_index),
+        fetch_kline_bars(code, period, req_cnt, is_raw_symbol=is_index),
         fetch_quotes_dict([code], is_raw_symbol=is_index),
     )
     q = q_map.get(code) or {}

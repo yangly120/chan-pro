@@ -209,6 +209,21 @@
         <div v-if="loading" class="absolute inset-0 z-10 flex items-center justify-center text-sm" :class="dark ? 'bg-[#0b1120]/85 text-slate-300' : 'bg-white/80 text-slate-500'">
           正在拉取实时 K 线并计算缠论中枢...
         </div>
+        <div
+          v-if="loadingMore && !loading"
+          class="absolute top-2 left-14 z-20 px-2.5 py-1 rounded-full text-[11px] font-semibold shadow-md border flex items-center gap-1.5"
+          :class="dark ? 'bg-slate-800/95 border-blue-700 text-blue-300' : 'bg-white/95 border-blue-200 text-blue-700'"
+        >
+          <span class="inline-block w-2.5 h-2.5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></span>
+          正在动态加载更多历史 K 线与中枢...
+        </div>
+        <div
+          v-else-if="loadedBars > 0 && !loading && !errMsg"
+          class="absolute top-1.5 right-3 z-20 text-[10px] px-2 py-0.5 rounded-full pointer-events-none select-none num-tabular"
+          :class="dark ? 'bg-slate-800/80 text-slate-400' : 'bg-slate-100/85 text-slate-500'"
+        >
+          {{ loadedBars }}根K线{{ hasMoreHistory ? ' · 缩小/左拖加载更多' : ' · 已全量加载' }}
+        </div>
         <div v-if="errMsg" class="absolute inset-0 z-10 flex items-center justify-center text-red-500 text-sm px-4 text-center" :class="dark ? 'bg-[#0b1120]/90' : 'bg-white/90'">
           {{ errMsg }}
         </div>
@@ -265,6 +280,12 @@ const livePrice = ref<number>(0);
 const livePct = ref<number>(0);
 const isIndex = ref(false);
 let chartInst: echarts.ECharts | null = null;
+const MAX_HISTORY_BARS = 640;
+const curBarCount = ref(240);
+const loadedBars = ref(0);
+const loadingMore = ref(false);
+const hasMoreHistory = ref(true);
+let zoomDebounce: ReturnType<typeof setTimeout> | null = null;
 
 // Historical Backtest State
 const btModes = [
@@ -334,22 +355,27 @@ function toggleModalFullscreen() {
   nextTick(() => setTimeout(handleResize, 60));
 }
 
-async function loadAndRender(_skipBtReset = false) {
+async function loadAndRender(_skipBtReset = false, customZoom?: { start: number; end: number }, silentExpand = false) {
   if (!props.visible || !props.stock) return;
-  loading.value = true;
-  errMsg.value = '';
-  dailyTag.value = '';
-  sectorTag.value = '';
-  techScore.value = null;
+  if (silentExpand) {
+    loadingMore.value = true;
+  } else {
+    loading.value = true;
+    errMsg.value = '';
+    dailyTag.value = '';
+    sectorTag.value = '';
+    techScore.value = null;
+  }
   isIndex.value = Boolean(props.stock.isIndex);
 
   try {
     const code = props.stock.code;
-    const data = await api.fetchKlineDetail(code, curPeriod.value, props.stock.cost_price || 0, isIndex.value);
+    const data = await api.fetchKlineDetail(code, curPeriod.value, props.stock.cost_price || 0, isIndex.value, curBarCount.value);
     const res = data?.analysis;
     if (!data?.ok || !res || !res.chart) {
-      errMsg.value = data?.error || 'K 线结构不足，无法绘制缠论中枢';
+      if (!silentExpand) errMsg.value = data?.error || 'K 线结构不足，无法绘制缠论中枢';
       loading.value = false;
+      loadingMore.value = false;
       return;
     }
 
@@ -363,11 +389,18 @@ async function loadAndRender(_skipBtReset = false) {
 
     await nextTick();
     if (!chartEl.value) return;
-    disposeChart();
-    chartInst = echarts.init(chartEl.value);
-
+    const prevBars = loadedBars.value;
     const c = res.chart;
     const dates: string[] = c.dates || [];
+    loadedBars.value = dates.length;
+    hasMoreHistory.value = curBarCount.value < MAX_HISTORY_BARS && dates.length >= curBarCount.value - 5;
+
+    if (!chartInst) {
+      chartInst = echarts.init(chartEl.value);
+    } else if (!silentExpand) {
+      disposeChart();
+      chartInst = echarts.init(chartEl.value);
+    }
     const fullDates: string[] = c.full_dates || dates;
     const ohlc: number[][] = c.ohlc || [];
     const hist: number[] = c.hist || [];
@@ -501,7 +534,19 @@ async function loadAndRender(_skipBtReset = false) {
       ? c.stroke_points.filter((p: any) => Array.isArray(p) && p.length >= 2 && Number.isFinite(Number(p[1])))
       : [];
 
-    const zoomStart = btActive.value ? 18 : 68;
+    let zoomStart = btActive.value ? 18 : 68;
+    let zoomEnd = 100;
+    if (customZoom && prevBars > 0 && dates.length > prevBars) {
+      // Preserve user's visible window smoothly after prepending older historical bars
+      const added = dates.length - prevBars;
+      const oldStartIdx = (customZoom.start / 100) * prevBars;
+      const oldEndIdx = (customZoom.end / 100) * prevBars;
+      zoomStart = Math.max(0, Math.min(95, ((oldStartIdx + added) / dates.length) * 100 - 8));
+      zoomEnd = Math.max(zoomStart + 5, Math.min(100, ((oldEndIdx + added) / dates.length) * 100));
+    } else if (customZoom) {
+      zoomStart = customZoom.start;
+      zoomEnd = customZoom.end;
+    }
     const isDarkMode = Boolean(props.dark);
     const bgCanvas = isDarkMode ? '#0b1120' : '#ffffff';
     const bgSub = isDarkMode ? '#0f172a' : '#f8fafc';
@@ -564,8 +609,8 @@ async function loadAndRender(_skipBtReset = false) {
         { left: gLeft, right: gRight, top: '74.5%', height: '14.5%', show: true, borderColor: borderCol, borderWidth: 1, backgroundColor: bgSub },
       ],
       dataZoom: [
-        { type: 'inside', xAxisIndex: [0, 1, 2], start: zoomStart, end: 100 },
-        { type: 'slider', xAxisIndex: [0, 1, 2], top: '93%', height: 22, start: zoomStart, end: 100, borderColor: borderCol, backgroundColor: bgSub, fillerColor: isDarkMode ? 'rgba(59,130,246,0.22)' : 'rgba(37,99,235,0.12)', textStyle: { color: labelCol, fontSize: 11 } },
+        { type: 'inside', xAxisIndex: [0, 1, 2], start: zoomStart, end: zoomEnd },
+        { type: 'slider', xAxisIndex: [0, 1, 2], top: '93%', height: 22, start: zoomStart, end: zoomEnd, borderColor: borderCol, backgroundColor: bgSub, fillerColor: isDarkMode ? 'rgba(59,130,246,0.22)' : 'rgba(37,99,235,0.12)', textStyle: { color: labelCol, fontSize: 11 } },
       ],
       xAxis: [
         { type: 'category', data: dates, boundaryGap: false, axisLine: { lineStyle: { color: axisCol } }, axisLabel: { show: false } },
@@ -628,15 +673,35 @@ async function loadAndRender(_skipBtReset = false) {
         },
       ],
     });
+    chartInst.off('datazoom');
+    chartInst.on('datazoom', () => {
+      if (!chartInst || loadingMore.value || !hasMoreHistory.value) return;
+      const opt: any = chartInst.getOption();
+      const dz = opt?.dataZoom?.[0];
+      const st = typeof dz?.start === 'number' ? dz.start : 100;
+      const ed = typeof dz?.end === 'number' ? dz.end : 100;
+      // Trigger on-demand history expansion only when user zooms out / pans near left edge (start <= 15%)
+      if (st <= 15) {
+        if (zoomDebounce) clearTimeout(zoomDebounce);
+        zoomDebounce = setTimeout(() => {
+          if (!props.visible || loadingMore.value || curBarCount.value >= MAX_HISTORY_BARS) return;
+          curBarCount.value = MAX_HISTORY_BARS;
+          loadAndRender(true, { start: st, end: ed }, true);
+        }, 220);
+      }
+    });
   } catch (e) {
-    errMsg.value = '加载 K 线失败：' + (e instanceof Error ? e.message : String(e));
+    if (!silentExpand) errMsg.value = '加载 K 线失败：' + (e instanceof Error ? e.message : String(e));
   } finally {
     loading.value = false;
+    loadingMore.value = false;
   }
 }
 
 function switchPeriod(p: 'm30' | 'm15' | 'day') {
   curPeriod.value = p;
+  curBarCount.value = p === 'day' ? 200 : 240;
+  hasMoreHistory.value = true;
   if (btActive.value) {
     runBacktest();
   } else {
@@ -684,6 +749,9 @@ watch(
     if (vis) {
       document.documentElement.style.overflow = 'hidden';
       curPeriod.value = props.tradeOverlay ? 'day' : props.defaultPeriod || 'm30';
+      curBarCount.value = curPeriod.value === 'day' ? 200 : 240;
+      loadedBars.value = 0;
+      hasMoreHistory.value = true;
       btActive.value = false;
       btResult.value = null;
       btShowList.value = false;

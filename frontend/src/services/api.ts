@@ -216,9 +216,9 @@ export const api = {
       method: 'POST',
       body: JSON.stringify({ period, items }),
     }),
-  fetchKlineDetail: (code: string, period: 'm30' | 'm15' | 'day', costPrice = 0, isIndex = false) =>
+  fetchKlineDetail: (code: string, period: 'm30' | 'm15' | 'day', costPrice = 0, isIndex = false, count = 0) =>
     req<{ ok: boolean; analysis: any; price: number; pct_chg: number; industry: string; daily_tag: string; sector_tag: string; tech_score: number | null; score_detail: string; error?: string }>(
-      `/api/kline/${encodeURIComponent(code)}?period=${period}&cost_price=${costPrice}&is_index=${isIndex}`
+      `/api/kline/${encodeURIComponent(code)}?period=${period}&cost_price=${costPrice}&is_index=${isIndex}${count > 0 ? `&count=${count}` : ''}`
     ),
   runStockBacktest: (code: string, period: 'm30' | 'm15' | 'day', mode: 'buy23' | 'high_win' | 'all' = 'buy23', isIndex = false) =>
     req<{

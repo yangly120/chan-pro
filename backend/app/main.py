@@ -518,11 +518,18 @@ async def api_analyze_batch(request: Request):
 
 
 @app.get("/api/kline/{code}")
-async def api_kline_detail(request: Request, code: str, period: str = "m30", cost_price: float = 0.0, is_index: bool = False):
+async def api_kline_detail(
+    request: Request,
+    code: str,
+    period: str = "m30",
+    cost_price: float = 0.0,
+    is_index: bool = False,
+    count: int = 0,
+):
     if not is_authenticated(request):
         return _unauth_json()
     p = period if period in ("m30", "m15", "day") else "m30"
-    res = await get_kline_detail(code, p, cost_price, is_index)
+    res = await get_kline_detail(code, p, cost_price, is_index, count)
     return JSONResponse(res, status_code=200 if res.get("ok") else 404)
 
 

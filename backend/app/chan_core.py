@@ -416,7 +416,7 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
     }
 
     if include_chart:
-        view_n = min(320, n)
+        view_n = min(800, n)
         offset = n - view_n
         v_bars = bars[offset:]
         fmt_dates = [_fmt_bar_date(b["date"]) for b in v_bars]
