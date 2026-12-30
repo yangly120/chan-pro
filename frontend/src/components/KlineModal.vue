@@ -121,11 +121,11 @@
       </div>
 
       <!-- ECharts 3-Panel Canvas (K-Line + BOLL + Orange Bi + Zhongshu | MACD | KDJ + Slider) -->
-      <div class="flex-1 relative min-h-0 bg-white">
-        <div v-if="loading" class="absolute inset-0 z-10 flex items-center justify-center bg-white/80 text-slate-500 text-sm">
+      <div class="flex-1 relative min-h-0" :class="dark ? 'bg-[#0b1120]' : 'bg-white'">
+        <div v-if="loading" class="absolute inset-0 z-10 flex items-center justify-center text-sm" :class="dark ? 'bg-[#0b1120]/85 text-slate-300' : 'bg-white/80 text-slate-500'">
           正在拉取实时 K 线并计算缠论中枢...
         </div>
-        <div v-if="errMsg" class="absolute inset-0 z-10 flex items-center justify-center bg-white/90 text-red-600 text-sm px-4 text-center">
+        <div v-if="errMsg" class="absolute inset-0 z-10 flex items-center justify-center text-red-500 text-sm px-4 text-center" :class="dark ? 'bg-[#0b1120]/90' : 'bg-white/90'">
           {{ errMsg }}
         </div>
         <div ref="chartEl" class="w-full h-full"></div>
@@ -150,6 +150,7 @@ const props = defineProps<{
   inWatch?: boolean;
   navIndex?: number;
   navTotal?: number;
+  dark?: boolean;
 }>();
 
 const emit = defineEmits<{
@@ -327,29 +328,39 @@ async function loadAndRender() {
       : [];
 
     const zoomStart = 68;
+    const isDarkMode = Boolean(props.dark);
+    const bgCanvas = isDarkMode ? '#0b1120' : '#ffffff';
+    const bgSub = isDarkMode ? '#0f172a' : '#f8fafc';
+    const borderCol = isDarkMode ? '#1e293b' : '#cbd5e1';
+    const splitCol = isDarkMode ? '#1e293b' : '#e2e8f0';
+    const titleCol = isDarkMode ? '#e2e8f0' : '#1e293b';
+    const labelCol = isDarkMode ? '#94a3b8' : '#334155';
+    const axisCol = isDarkMode ? '#334155' : '#94a3b8';
+    const upCol = isDarkMode ? '#f87171' : '#dc2626';
+    const dnCol = isDarkMode ? '#34d399' : '#059669';
 
     chartInst.setOption({
-      backgroundColor: '#ffffff',
+      backgroundColor: bgCanvas,
       animation: false,
       title: [
-        { text: 'K线 + BOLL(20,2) + 缠论中枢', left: gLeft, top: 24, textStyle: { fontSize: isMob ? 11 : 12, fontWeight: 700, color: '#1e293b' } },
-        { text: 'MACD(12,26,9)', left: gLeft, top: '51%', textStyle: { fontSize: isMob ? 11 : 12, fontWeight: 700, color: '#1e293b' } },
-        { text: 'KDJ(9,3,3)', left: gLeft, top: '71%', textStyle: { fontSize: isMob ? 11 : 12, fontWeight: 700, color: '#1e293b' } },
+        { text: 'K线 + BOLL(20,2) + 缠论中枢', left: gLeft, top: 24, textStyle: { fontSize: isMob ? 11 : 12, fontWeight: 700, color: titleCol } },
+        { text: 'MACD(12,26,9)', left: gLeft, top: '51%', textStyle: { fontSize: isMob ? 11 : 12, fontWeight: 700, color: titleCol } },
+        { text: 'KDJ(9,3,3)', left: gLeft, top: '71%', textStyle: { fontSize: isMob ? 11 : 12, fontWeight: 700, color: titleCol } },
       ],
       tooltip: {
         trigger: 'axis',
         axisPointer: { type: 'cross' },
-        backgroundColor: 'rgba(255,255,255,0.96)',
-        borderColor: '#cbd5e1',
-        textStyle: { color: '#0f172a', fontSize: 12 },
+        backgroundColor: isDarkMode ? 'rgba(15,23,42,0.96)' : 'rgba(255,255,255,0.96)',
+        borderColor: borderCol,
+        textStyle: { color: isDarkMode ? '#f1f5f9' : '#0f172a', fontSize: 12 },
         formatter(params: any) {
           if (!Array.isArray(params) || !params.length) return '';
           const dateStr = params[0].axisValue || '';
-          let html = `<div style="font-weight:700;margin-bottom:4px;border-bottom:1px solid #e2e8f0;padding-bottom:3px;">${dateStr}</div>`;
+          let html = `<div style="font-weight:700;margin-bottom:4px;border-bottom:1px solid ${splitCol};padding-bottom:3px;">${dateStr}</div>`;
           for (const pt of params) {
             if (pt.seriesType === 'candlestick' && Array.isArray(pt.data)) {
               const [, o, cl, l, h] = pt.data;
-              const cls = cl >= o ? '#dc2626' : '#059669';
+              const cls = cl >= o ? upCol : dnCol;
               html += `<div>开盘：<strong style="color:${cls}">${o}</strong> &nbsp; 收盘：<strong style="color:${cls}">${cl}</strong></div>`;
               html += `<div>最高：<strong>${h}</strong> &nbsp; 最低：<strong>${l}</strong></div>`;
             } else if (pt.seriesName !== '缠论笔' && pt.value !== undefined && pt.value !== null) {
@@ -369,34 +380,35 @@ async function loadAndRender() {
         type: 'scroll',
         itemWidth: isMob ? 14 : 25,
         itemHeight: isMob ? 9 : 14,
-        textStyle: { color: '#334155', fontSize: isMob ? 10 : 12 },
+        textStyle: { color: labelCol, fontSize: isMob ? 10 : 12 },
+        pageTextStyle: { color: labelCol },
         data: ['K线', '缠论笔', 'BOLL上轨', 'BOLL中轨', 'BOLL下轨', 'K值', 'D值', 'J值'],
       },
       grid: [
-        { left: gLeft, right: gRight, top: 46, bottom: '50.5%', show: true, borderColor: '#cbd5e1', borderWidth: 1, backgroundColor: '#ffffff' },
-        { left: gLeft, right: gRight, top: '54.5%', height: '14.5%', show: true, borderColor: '#cbd5e1', borderWidth: 1, backgroundColor: '#f8fafc' },
-        { left: gLeft, right: gRight, top: '74.5%', height: '14.5%', show: true, borderColor: '#cbd5e1', borderWidth: 1, backgroundColor: '#f8fafc' },
+        { left: gLeft, right: gRight, top: 46, bottom: '50.5%', show: true, borderColor: borderCol, borderWidth: 1, backgroundColor: bgCanvas },
+        { left: gLeft, right: gRight, top: '54.5%', height: '14.5%', show: true, borderColor: borderCol, borderWidth: 1, backgroundColor: bgSub },
+        { left: gLeft, right: gRight, top: '74.5%', height: '14.5%', show: true, borderColor: borderCol, borderWidth: 1, backgroundColor: bgSub },
       ],
       dataZoom: [
         { type: 'inside', xAxisIndex: [0, 1, 2], start: zoomStart, end: 100 },
-        { type: 'slider', xAxisIndex: [0, 1, 2], top: '93%', height: 22, start: zoomStart, end: 100, textStyle: { color: '#475569', fontSize: 11 } },
+        { type: 'slider', xAxisIndex: [0, 1, 2], top: '93%', height: 22, start: zoomStart, end: 100, borderColor: borderCol, backgroundColor: bgSub, fillerColor: isDarkMode ? 'rgba(59,130,246,0.22)' : 'rgba(37,99,235,0.12)', textStyle: { color: labelCol, fontSize: 11 } },
       ],
       xAxis: [
-        { type: 'category', data: dates, boundaryGap: false, axisLine: { lineStyle: { color: '#94a3b8' } }, axisLabel: { show: false } },
-        { type: 'category', gridIndex: 1, data: dates, boundaryGap: false, axisLine: { lineStyle: { color: '#94a3b8' } }, axisLabel: { show: false } },
-        { type: 'category', gridIndex: 2, data: dates, boundaryGap: false, axisLine: { lineStyle: { color: '#94a3b8' } }, axisLabel: { color: '#334155', fontSize: 11 } },
+        { type: 'category', data: dates, boundaryGap: false, axisLine: { lineStyle: { color: axisCol } }, axisLabel: { show: false } },
+        { type: 'category', gridIndex: 1, data: dates, boundaryGap: false, axisLine: { lineStyle: { color: axisCol } }, axisLabel: { show: false } },
+        { type: 'category', gridIndex: 2, data: dates, boundaryGap: false, axisLine: { lineStyle: { color: axisCol } }, axisLabel: { color: labelCol, fontSize: 11 } },
       ],
       yAxis: [
-        { scale: true, splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } }, axisLabel: { color: '#334155', fontSize: 11 } },
-        { scale: true, gridIndex: 1, splitNumber: 2, splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } }, axisLabel: { color: '#334155', fontSize: 11 } },
-        { scale: true, gridIndex: 2, splitNumber: 3, splitLine: { lineStyle: { color: '#e2e8f0', type: 'dashed' } }, axisLabel: { color: '#334155', fontSize: 11 } },
+        { scale: true, splitLine: { lineStyle: { color: splitCol, type: 'dashed' } }, axisLabel: { color: labelCol, fontSize: 11 } },
+        { scale: true, gridIndex: 1, splitNumber: 2, splitLine: { lineStyle: { color: splitCol, type: 'dashed' } }, axisLabel: { color: labelCol, fontSize: 11 } },
+        { scale: true, gridIndex: 2, splitNumber: 3, splitLine: { lineStyle: { color: splitCol, type: 'dashed' } }, axisLabel: { color: labelCol, fontSize: 11 } },
       ],
       series: [
         {
           name: 'K线',
           type: 'candlestick',
           data: ohlc,
-          itemStyle: { color: '#dc2626', color0: '#059669', borderColor: '#dc2626', borderColor0: '#059669' },
+          itemStyle: { color: upCol, color0: dnCol, borderColor: upCol, borderColor0: dnCol },
           markArea: markAreas.length ? { silent: true, data: markAreas } : undefined,
           markLine: markLines.length ? { symbol: 'none', data: markLines } : undefined,
           markPoint: markPoints.length ? { data: markPoints } : undefined,
@@ -418,12 +430,12 @@ async function loadAndRender() {
           type: 'bar',
           xAxisIndex: 1,
           yAxisIndex: 1,
-          data: hist.map((v) => ({ value: v, itemStyle: { color: v >= 0 ? '#dc2626' : '#059669' } })),
+          data: hist.map((v) => ({ value: v, itemStyle: { color: v >= 0 ? upCol : dnCol } })),
         },
-        { name: 'DIF', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: dif, showSymbol: false, lineStyle: { width: 1.2, color: '#d97706' } },
-        { name: 'DEA', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: dea, showSymbol: false, lineStyle: { width: 1.2, color: '#2563eb' } },
-        { name: 'K值', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: kdjK, showSymbol: false, lineStyle: { width: 1.1, color: '#d97706' } },
-        { name: 'D值', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: kdjD, showSymbol: false, lineStyle: { width: 1.1, color: '#2563eb' } },
+        { name: 'DIF', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: dif, showSymbol: false, lineStyle: { width: 1.2, color: '#f59e0b' } },
+        { name: 'DEA', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: dea, showSymbol: false, lineStyle: { width: 1.2, color: '#3b82f6' } },
+        { name: 'K值', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: kdjK, showSymbol: false, lineStyle: { width: 1.1, color: '#f59e0b' } },
+        { name: 'D值', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: kdjD, showSymbol: false, lineStyle: { width: 1.1, color: '#3b82f6' } },
         {
           name: 'J值',
           type: 'line',
@@ -431,12 +443,12 @@ async function loadAndRender() {
           yAxisIndex: 2,
           data: kdjJ,
           showSymbol: false,
-          lineStyle: { width: 1.8, color: '#9333ea' },
+          lineStyle: { width: 1.8, color: '#a855f7' },
           markLine: {
             symbol: 'none',
             silent: true,
-            lineStyle: { color: '#cbd5e1', type: 'dashed', width: 1 },
-            label: { color: '#64748b', fontSize: 10, position: isMob ? 'insideEndTop' : 'end', formatter: '{c}' },
+            lineStyle: { color: splitCol, type: 'dashed', width: 1 },
+            label: { color: labelCol, fontSize: 10, position: isMob ? 'insideEndTop' : 'end', formatter: '{c}' },
             data: [{ yAxis: 100 }, { yAxis: 0 }],
           },
         },
@@ -479,6 +491,13 @@ function handleKeydown(e: KeyboardEvent) {
     emit('nav-step', 1);
   }
 }
+
+watch(
+  () => props.dark,
+  () => {
+    if (props.visible && props.stock) loadAndRender();
+  }
+);
 
 watch(
   () => [props.visible, props.stock?.code, props.tradeOverlay?.id],

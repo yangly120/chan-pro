@@ -1,53 +1,92 @@
 <template>
-  <div class="h-full flex flex-col overflow-hidden bg-[#f5f7fa]">
-    <!-- Sticky Top App Header -->
-    <header class="bg-white/95 backdrop-blur border-b border-[#e2e8f0] shrink-0 z-30" style="padding-top: var(--safe-top);">
-      <div class="max-w-[1440px] mx-auto px-2.5 sm:px-3 lg:px-5 py-2 flex items-center justify-between gap-1.5 sm:gap-2">
-        <div class="flex items-center gap-1.5 sm:gap-2 min-w-0 flex-1">
-          <span class="hidden sm:inline-flex items-center font-extrabold text-sm tracking-tight text-slate-900 shrink-0">
-            📈 缠论看板 <span class="ml-1 text-[10px] px-1.5 py-0.5 rounded bg-blue-50 text-blue-700 font-bold">Pro V3.1</span>
-          </span>
+  <div class="h-full flex flex-col overflow-hidden bg-[#f4f6f9] dark:bg-[#0b1120] transition-colors duration-200">
+    <!-- Sticky Integrated Top App Header (Futu / Xueqiu Pro Terminal Style) -->
+    <header class="bg-white/90 dark:bg-[#0f172a]/90 backdrop-blur-md border-b border-slate-200/80 dark:border-slate-800 shrink-0 z-30" style="padding-top: var(--safe-top);">
+      <div class="max-w-[1440px] mx-auto px-2.5 sm:px-4 lg:px-6 h-13 py-2 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2 lg:gap-4 min-w-0 flex-1">
+          <!-- Brand -->
+          <div class="flex items-center gap-1.5 shrink-0 select-none">
+            <span class="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white inline-flex items-center justify-center text-sm shadow-sm">📈</span>
+            <span class="hidden sm:inline-flex items-center font-extrabold text-[15px] tracking-tight text-slate-900 dark:text-slate-100">
+              缠论看板
+              <span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 font-bold border border-blue-100 dark:border-blue-800/60">Pro V3.1</span>
+            </span>
+          </div>
+
+          <!-- Desktop Inline Primary Navigation (Saves a full row on PC) -->
+          <nav class="hidden lg:flex items-center gap-1 bg-slate-100/80 dark:bg-slate-800/70 p-1 rounded-xl border border-slate-200/60 dark:border-slate-700/60 shrink-0">
+            <button
+              v-for="tb in tabs"
+              :key="tb.id"
+              @click="activeTab = tb.id"
+              :class="[
+                'px-3 py-1.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-all flex items-center gap-1.5',
+                activeTab === tb.id
+                  ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm'
+                  : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-200',
+              ]"
+            >
+              <span>{{ tb.label }}</span>
+              <span
+                v-if="tb.badge !== undefined"
+                class="text-[10px] px-1.5 rounded-full leading-4 font-mono"
+                :class="activeTab === tb.id ? 'bg-blue-50 dark:bg-blue-900/60 text-blue-600 dark:text-blue-300' : 'bg-slate-200/80 dark:bg-slate-700 text-slate-500 dark:text-slate-400'"
+              >
+                {{ tb.badge }}
+              </span>
+            </button>
+          </nav>
+
           <!-- Period Toggle -->
-          <div class="inline-flex bg-slate-100 p-0.5 rounded-lg shrink-0">
+          <div class="inline-flex bg-slate-100 dark:bg-slate-800 p-0.5 rounded-lg shrink-0 border border-slate-200/50 dark:border-slate-700/50">
             <button
               @click="changePeriod('m30')"
-              :class="['px-2 sm:px-2.5 py-1 text-xs font-bold rounded-md transition whitespace-nowrap', period === 'm30' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600']"
+              :class="['px-2 sm:px-2.5 py-1 text-xs font-bold rounded-md transition whitespace-nowrap', period === 'm30' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm' : 'text-slate-500 dark:text-slate-400']"
             >30分</button>
             <button
               @click="changePeriod('m15')"
-              :class="['px-2 sm:px-2.5 py-1 text-xs font-bold rounded-md transition whitespace-nowrap', period === 'm15' ? 'bg-white text-blue-600 shadow-sm' : 'text-slate-600']"
+              :class="['px-2 sm:px-2.5 py-1 text-xs font-bold rounded-md transition whitespace-nowrap', period === 'm15' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm' : 'text-slate-500 dark:text-slate-400']"
             >15分</button>
           </div>
+
           <!-- Quick Stock Search -->
-          <div class="relative flex-1 min-w-0 max-w-none sm:max-w-[230px]">
+          <div class="relative flex-1 min-w-0 max-w-none sm:max-w-[220px]">
             <input
               v-model="quickQuery"
               @input="onQuickSearch"
               @focus="showSearchDrop = true"
-              class="w-full h-8 pl-2 sm:pl-2.5 pr-2 text-xs bg-slate-100 focus:bg-white border border-transparent focus:border-blue-400 rounded-lg outline-none"
+              class="w-full h-8 pl-2.5 pr-2 text-xs bg-slate-100/90 dark:bg-slate-800 focus:bg-white dark:focus:bg-slate-900 border border-transparent focus:border-blue-400 rounded-lg outline-none transition"
               placeholder="🔍 查股 代码/拼音"
             />
             <div
               v-if="showSearchDrop && searchHits.length"
-              class="absolute left-0 right-0 top-9 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-64 overflow-y-auto divide-y divide-slate-100"
+              class="absolute left-0 right-0 top-9 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-50 max-h-64 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"
             >
               <button
                 v-for="s in searchHits"
                 :key="s.code"
                 @mousedown.prevent="pickQuickStock(s)"
-                class="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-center justify-between text-xs"
+                class="w-full px-3 py-2 text-left hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center justify-between text-xs"
               >
-                <span class="font-bold text-slate-900">{{ s.name }} <span class="font-mono font-normal text-slate-400">{{ s.code }}</span></span>
+                <span class="font-bold text-slate-900 dark:text-slate-100">{{ s.name }} <span class="font-mono font-normal text-slate-400">{{ s.code }}</span></span>
                 <span class="text-[11px] text-slate-400">{{ s.ind || s.industry }}</span>
               </button>
             </div>
           </div>
         </div>
 
+        <!-- Right Utility Controls -->
         <div class="flex items-center gap-1 sm:gap-1.5 shrink-0">
           <button
+            @click="toggleTheme"
+            class="w-8 h-8 inline-flex items-center justify-center rounded-lg text-sm bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-600 dark:text-amber-300 hover:bg-slate-50 dark:hover:bg-slate-700 transition"
+            :title="isDark ? '切换浅色清爽模式' : '切换暗夜盯盘模式'"
+          >
+            {{ isDark ? '☀️' : '🌙' }}
+          </button>
+          <button
             @click="toggleAutoRefresh"
-            :class="['px-2 h-8 rounded-lg text-xs font-semibold border transition whitespace-nowrap', autoRefresh ? 'bg-emerald-50 border-emerald-200 text-emerald-700' : 'bg-white border-slate-200 text-slate-500']"
+            :class="['px-2 h-8 rounded-lg text-xs font-semibold border transition whitespace-nowrap', autoRefresh ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500']"
             title="交易时段每10秒自动刷新实时价"
           >
             ⏱<span class="hidden sm:inline ml-0.5">{{ autoRefresh ? '10s' : '暂停' }}</span>
@@ -55,13 +94,13 @@
           <button
             @click="refreshAll(true)"
             :disabled="refreshing"
-            class="px-2 h-8 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 disabled:opacity-50 whitespace-nowrap"
+            class="px-2 h-8 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 disabled:opacity-50 whitespace-nowrap transition"
           >
             {{ refreshing ? '…' : '↻' }}<span class="hidden sm:inline ml-0.5">{{ refreshing ? '刷新中' : '刷新' }}</span>
           </button>
           <button
             @click="showGuideModal = true"
-            class="px-2 h-8 rounded-lg text-xs font-semibold bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 whitespace-nowrap"
+            class="px-2 h-8 rounded-lg text-xs font-semibold bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 whitespace-nowrap transition"
             title="缠论 V3.1 战法速查"
           >
             📖<span class="hidden sm:inline ml-0.5">战法</span>
@@ -72,204 +111,217 @@
 
     <!-- Main Scrollable Content -->
     <main class="flex-1 overflow-y-auto">
-      <div class="max-w-[1440px] mx-auto px-2.5 sm:px-3 lg:px-5 py-2.5 sm:py-3 space-y-2.5 sm:space-y-3">
-        <!-- 1. Thermometer Banner right below Top Header -->
-        <div
-          v-if="thermo.text"
-          class="rounded-xl px-3 py-2 text-[11px] sm:text-xs font-semibold border flex items-center justify-between gap-1.5 sm:gap-2 flex-wrap leading-relaxed"
-          :class="thermo.level === 'green' ? 'bg-[#ecfdf5] border-[#a7f3d0] text-[#065f46]' : thermo.level === 'yellow' ? 'bg-[#fffbeb] border-[#fde68a] text-[#92400e]' : 'bg-[#fef2f2] border-[#fecaca] text-[#991b1b]'"
-        >
-          <span>{{ thermo.text }}</span>
-          <span v-if="lastUpdated" class="text-[10px] sm:text-[11px] font-normal opacity-75 font-mono">更新 {{ lastUpdated }}</span>
-        </div>
-
-        <!-- 2. Market Index Bar (Horizontal snap strip on mobile, 5-col grid on desktop) -->
-        <section class="flex overflow-x-auto snap-x no-scrollbar gap-2 -mx-2.5 px-2.5 sm:mx-0 sm:px-0 sm:grid sm:grid-cols-3 lg:grid-cols-5 sm:gap-2.5">
-          <button
-            v-for="ix in indices"
-            :key="ix.symbol"
-            @click="openIndexKline(ix)"
-            class="min-w-[178px] shrink-0 snap-start sm:min-w-0 bg-white rounded-[10px] px-2.5 sm:px-3 py-2 sm:py-2.5 border border-[#e2e8f0] text-left hover:border-[#2563eb] hover:shadow-sm transition flex flex-col gap-1"
+      <div class="max-w-[1440px] mx-auto px-2.5 sm:px-4 lg:px-6 pt-3 pb-24 lg:pb-8 space-y-3 sm:space-y-4">
+        <!-- Unified Market Ribbon (Thermometer + 5 Indices in one cohesive card) -->
+        <section class="bg-white dark:bg-[#0f172a] rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark overflow-hidden">
+          <!-- Thermometer Strip -->
+          <div
+            v-if="thermo.text"
+            class="px-3.5 py-2 text-[11px] sm:text-xs font-semibold border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 flex-wrap leading-relaxed"
+            :class="thermo.level === 'green' ? 'bg-emerald-50/70 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-300' : thermo.level === 'yellow' ? 'bg-amber-50/70 dark:bg-amber-950/30 text-amber-800 dark:text-amber-300' : 'bg-rose-50/70 dark:bg-rose-950/30 text-rose-800 dark:text-rose-300'"
           >
-            <div class="flex items-baseline justify-between gap-1.5 min-w-0">
-              <div class="flex items-center gap-1 min-w-0">
-                <span class="text-[12px] sm:text-[13px] font-bold text-slate-900 whitespace-nowrap">{{ ix.name }}</span>
-                <span
-                  v-if="ix.pos_label"
-                  class="text-[10px] px-1 sm:px-1.5 py-0.5 rounded font-semibold whitespace-nowrap border"
-                  :class="String(ix.pos_label).includes('之上') ? 'bg-[#ecfdf5] text-[#047857] border-[#a7f3d0]' : String(ix.pos_label).includes('之下') ? 'bg-[#fffbeb] text-[#b45309] border-[#fde68a]' : 'bg-[#f1f5f9] text-[#475569] border-[#cbd5e1]'"
-                >
-                  {{ String(ix.pos_label).replace(/\s*[（(].*?[）)]/g, '') }}
+            <div class="flex items-center gap-2 min-w-0">
+              <span
+                class="w-2 h-2 rounded-full shrink-0"
+                :class="thermo.level === 'green' ? 'bg-emerald-500' : thermo.level === 'yellow' ? 'bg-amber-500' : 'bg-rose-500'"
+              ></span>
+              <span>{{ thermo.text }}</span>
+            </div>
+            <span v-if="lastUpdated" class="text-[10px] sm:text-[11px] font-normal opacity-75 num-tabular shrink-0">更新 {{ lastUpdated }}</span>
+          </div>
+
+          <!-- 5-Index Strip -->
+          <div class="flex overflow-x-auto snap-x no-scrollbar divide-x divide-slate-100 dark:divide-slate-800 lg:grid lg:grid-cols-5">
+            <button
+              v-for="ix in indices"
+              :key="ix.symbol"
+              @click="openIndexKline(ix)"
+              class="min-w-[172px] shrink-0 snap-start lg:min-w-0 px-3.5 py-2.5 text-left hover:bg-slate-50/80 dark:hover:bg-slate-800/50 transition flex flex-col gap-1 group"
+            >
+              <div class="flex items-baseline justify-between gap-1.5 min-w-0">
+                <div class="flex items-center gap-1.5 min-w-0">
+                  <span class="text-[12px] sm:text-[13px] font-bold text-slate-900 dark:text-slate-100 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition whitespace-nowrap">{{ ix.name }}</span>
+                  <span
+                    v-if="ix.pos_label"
+                    class="text-[10px] px-1.5 py-0.5 rounded font-semibold whitespace-nowrap border"
+                    :class="String(ix.pos_label).includes('之上') ? 'bg-emerald-50 text-emerald-700 border-emerald-200 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-800' : String(ix.pos_label).includes('之下') ? 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-800' : 'bg-slate-100 text-slate-600 border-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:border-slate-700'"
+                  >
+                    {{ String(ix.pos_label).replace(/\s*[（(].*?[）)]/g, '') }}
+                  </span>
+                </div>
+                <span class="text-[15px] sm:text-[16px] font-bold whitespace-nowrap num-tabular" :class="ix.pct_chg >= 0 ? 'text-up' : 'text-down'">
+                  {{ ix.price ? ix.price : '--' }}
                 </span>
               </div>
-              <span class="text-[14px] sm:text-[16px] font-bold whitespace-nowrap" :class="ix.pct_chg >= 0 ? 'text-up' : 'text-down'">
-                {{ ix.price ? ix.price : '--' }}
-              </span>
-            </div>
-            <div class="flex items-center justify-between gap-1 min-w-0 text-[10px] sm:text-[11px] text-[#64748b]">
-              <div class="truncate">
-                <span v-if="ix.zg">[{{ ix.zd }}~{{ ix.zg }}]</span><span v-if="ix.ret_2d !== undefined && ix.ret_2d !== null">·2日<span :class="ix.ret_2d >= 0 ? 'text-up' : 'text-down'">{{ fmtPct(ix.ret_2d) }}</span></span><span v-if="ix.bottom_div">·✨底背</span><span v-else-if="ix.top_div">·⚠️顶背</span>
+              <div class="flex items-center justify-between gap-1 min-w-0 text-[10px] sm:text-[11px] text-slate-500 dark:text-slate-400 num-tabular">
+                <div class="truncate">
+                  <span v-if="ix.zg">[{{ ix.zd }}~{{ ix.zg }}]</span><span v-if="ix.ret_2d !== undefined && ix.ret_2d !== null">·2日<span :class="ix.ret_2d >= 0 ? 'text-up' : 'text-down'">{{ fmtPct(ix.ret_2d) }}</span></span><span v-if="ix.bottom_div">·✨底背</span><span v-else-if="ix.top_div">·⚠️顶背</span>
+                </div>
+                <span class="font-bold whitespace-nowrap shrink-0" :class="ix.pct_chg >= 0 ? 'text-up' : 'text-down'">
+                  {{ fmtPct(ix.pct_chg) }}
+                </span>
               </div>
-              <span class="font-bold whitespace-nowrap shrink-0" :class="ix.pct_chg >= 0 ? 'text-up' : 'text-down'">
-                {{ fmtPct(ix.pct_chg) }}
-              </span>
-            </div>
-          </button>
+            </button>
+          </div>
         </section>
 
-        <!-- 3. Primary Tabs right BELOW Market Index Bar (4 equal cols on mobile hiding alerts, all 5 flex on PC) -->
-        <div class="grid grid-cols-4 gap-1.5 sm:flex sm:items-center sm:gap-2 sm:overflow-x-auto no-scrollbar">
-          <button
-            v-for="tb in tabs"
-            :key="tb.id"
-            @click="activeTab = tb.id"
-            :class="[
-              'px-1 sm:px-3.5 py-2 rounded-lg text-[12px] sm:text-[13px] font-semibold whitespace-nowrap border transition flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5',
-              tb.id === 'alerts' ? 'hidden sm:flex' : 'flex',
-              activeTab === tb.id ? 'bg-[#eff6ff] border-[#2563eb] text-[#1d4ed8]' : 'bg-white border-[#e2e8f0] text-[#64748b] hover:bg-slate-50',
-            ]"
-          >
-            <span>{{ tb.label }}</span>
-            <span v-if="tb.badge !== undefined" class="text-[9px] sm:text-[10px] px-1.5 rounded-full leading-4" :class="activeTab === tb.id ? 'bg-[#dbeafe] text-[#1d4ed8]' : 'bg-slate-100 text-slate-500'">
-              {{ tb.badge }}
-            </span>
-          </button>
-        </div>
-
         <!-- TAB 1: HOLDINGS -->
-        <section v-if="activeTab === 'holdings'" class="space-y-2.5 sm:space-y-3 pb-6">
-          <div class="bg-white rounded-xl p-2.5 border border-[#e2e8f0] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
-            <div class="grid grid-cols-2 sm:flex sm:items-center gap-1.5 sm:flex-wrap relative w-full sm:w-auto">
-              <input
-                v-model="holdInline.code"
-                @input="onHoldInlineSearch"
-                @focus="showHoldDrop = true"
-                class="col-span-2 w-full sm:w-44 h-8 px-2.5 text-xs border border-[#e2e8f0] rounded-lg outline-none focus:border-[#2563eb]"
-                placeholder="代码/名称/拼音(如shzk)"
-              />
-              <div
-                v-if="showHoldDrop && holdInlineHits.length"
-                class="absolute left-0 top-9 w-full sm:w-64 bg-white border border-slate-200 rounded-xl shadow-xl z-50 max-h-56 overflow-y-auto divide-y divide-slate-100"
-              >
-                <button
-                  v-for="s in holdInlineHits"
-                  :key="s.code"
-                  @mousedown.prevent="pickHoldInline(s)"
-                  class="w-full px-3 py-2 text-left hover:bg-blue-50 flex items-center justify-between text-xs"
-                >
-                  <span class="font-bold text-slate-900">{{ s.name }} <span class="font-mono font-normal text-slate-400">{{ s.code }}</span></span>
-                  <span class="text-[11px] text-slate-400">{{ s.ind || s.industry }}</span>
-                </button>
+        <section v-if="activeTab === 'holdings'" class="space-y-3">
+          <!-- 4-Card Portfolio Financial Cockpit -->
+          <div class="grid grid-cols-2 lg:grid-cols-4 gap-2.5 sm:gap-3">
+            <div class="bg-white dark:bg-[#0f172a] rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark flex flex-col justify-between">
+              <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">总持仓市值</div>
+              <div class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-100 num-tabular mt-1">
+                ¥{{ fmtAmt(holdingStats.marketValue) }}
               </div>
-              <input v-model.number="holdInline.cost_price" type="number" step="0.001" class="w-full sm:w-24 h-8 px-2 text-xs border border-[#e2e8f0] rounded-lg" placeholder="成本价(选填)" />
-              <input v-model.number="holdInline.shares" type="number" step="100" class="w-full sm:w-24 h-8 px-2 text-xs border border-[#e2e8f0] rounded-lg" placeholder="股数(选填)" />
-              <button @click="submitHoldInline" class="col-span-2 sm:col-span-1 w-full sm:w-auto px-3 h-8 rounded-lg bg-[#2563eb] text-white text-xs font-bold hover:bg-[#1d4ed8] whitespace-nowrap">+ 添加持仓</button>
+              <div class="text-[11px] text-slate-400 num-tabular mt-1 truncate">
+                {{ holdings.length }} 只标的 · 成本 ¥{{ fmtAmt(holdingStats.costValue) }}
+              </div>
             </div>
-            <div class="flex items-center justify-between sm:justify-end gap-2 text-xs pt-1 sm:pt-0 border-t sm:border-t-0 border-slate-100 flex-wrap">
-              <span class="text-slate-500 font-mono">
-                浮盈: <span class="font-bold" :class="holdingTotalPnl >= 0 ? 'text-up' : 'text-down'">¥{{ fmtAmt(holdingTotalPnl) }}</span>
-              </span>
-              <div class="flex items-center gap-1.5">
-                <button
-                  v-if="holdings.length"
-                  @click="runAiHoldings"
-                  class="px-2.5 h-7 rounded-lg bg-gradient-to-r from-[#7c3aed] to-[#2563eb] text-white text-xs font-bold hover:opacity-90 whitespace-nowrap"
-                >
-                  🤖 AI 诊断持仓
-                </button>
-                <span class="text-slate-400 hidden sm:inline">排序:</span>
-                <select v-model="holdingSort" class="border border-[#e2e8f0] rounded-lg px-2 py-1 text-xs bg-white">
-                  <option value="risk">风险紧急优先</option>
-                  <option value="pnl">按浮盈从高到低</option>
-                  <option value="pct">按今日涨跌</option>
-                  <option value="order">按添加顺序</option>
-                </select>
+
+            <div class="bg-white dark:bg-[#0f172a] rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark flex flex-col justify-between">
+              <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">累计浮盈亏</div>
+              <div class="text-lg sm:text-xl font-extrabold num-tabular mt-1" :class="holdingTotalPnl >= 0 ? 'text-up' : 'text-down'">
+                {{ holdingTotalPnl >= 0 ? '+' : '' }}¥{{ fmtAmt(holdingTotalPnl) }}
               </div>
+              <div class="text-[11px] num-tabular mt-1" :class="holdingStats.totalPnlPct >= 0 ? 'text-up' : 'text-down'">
+                总收益率 {{ fmtPct(holdingStats.totalPnlPct) }}
+              </div>
+            </div>
+
+            <div class="bg-white dark:bg-[#0f172a] rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark flex flex-col justify-between">
+              <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">今日预估盈亏</div>
+              <div class="text-lg sm:text-xl font-extrabold num-tabular mt-1" :class="holdingStats.todayPnl >= 0 ? 'text-up' : 'text-down'">
+                {{ holdingStats.todayPnl >= 0 ? '+' : '' }}¥{{ fmtAmt(holdingStats.todayPnl) }}
+              </div>
+              <div class="text-[11px] text-slate-400 num-tabular mt-1">
+                涨 <span class="text-up font-bold">{{ holdingStats.upCount }}</span> / 跌 <span class="text-down font-bold">{{ holdingStats.downCount }}</span>
+              </div>
+            </div>
+
+            <div class="bg-white dark:bg-[#0f172a] rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark flex flex-col justify-between gap-2">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px] font-medium text-slate-500 dark:text-slate-400">风控雷达</span>
+                <div class="flex items-center gap-1.5 text-[11px] font-mono font-bold">
+                  <span class="text-rose-600 dark:text-rose-400" title="高危/卖点">🔴{{ holdingStats.dangerCount }}</span>
+                  <span class="text-amber-600 dark:text-amber-400" title="警戒/观察">🟡{{ holdingStats.warnCount }}</span>
+                  <span class="text-emerald-600 dark:text-emerald-400" title="安全持股">🟢{{ holdingStats.safeCount }}</span>
+                </div>
+              </div>
+              <button
+                @click="runAiHoldings"
+                :disabled="!holdings.length"
+                class="w-full py-2 px-3 rounded-xl bg-gradient-to-r from-violet-600 to-blue-600 text-white text-xs font-bold hover:opacity-95 active:scale-[0.99] disabled:opacity-40 transition shadow-sm whitespace-nowrap"
+              >
+                🤖 AI 诊断全部持仓
+              </button>
             </div>
           </div>
 
-          <div v-if="!holdings.length" class="bg-white rounded-xl p-10 text-center text-slate-400 border border-slate-200 text-sm">
-            暂无持仓，点上方「+ 添加持仓」或去「🔔 盯盘」页导入旧版同步码。
+          <!-- Clean Single-Line Holdings Toolbar -->
+          <div class="bg-white dark:bg-[#0f172a] rounded-2xl px-3.5 py-2.5 border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark flex items-center justify-between gap-2 flex-wrap">
+            <div class="flex items-center gap-2">
+              <button
+                @click="openHoldingModal()"
+                class="px-3.5 h-8 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-sm transition whitespace-nowrap"
+              >
+                + 添加持仓
+              </button>
+              <span class="hidden sm:inline text-xs text-slate-400">点击任意股票行查看缠论 K 线与 AI 诊股</span>
+            </div>
+            <div class="flex items-center gap-2 text-xs">
+              <span class="text-slate-400 hidden sm:inline">排序</span>
+              <select v-model="holdingSort" class="border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 outline-none">
+                <option value="risk">风险紧急优先</option>
+                <option value="pnl">按浮盈从高到低</option>
+                <option value="pct">按今日涨跌</option>
+                <option value="order">按添加顺序</option>
+              </select>
+            </div>
+          </div>
+
+          <div v-if="!holdings.length" class="bg-white dark:bg-[#0f172a] rounded-2xl p-12 text-center text-slate-400 border border-slate-200/80 dark:border-slate-800 shadow-card text-sm">
+            暂无持仓，点击上方「+ 添加持仓」录入，或去「🔔 盯盘」页导入数据。
           </div>
 
           <!-- Desktop Table -->
-          <div v-else class="hidden lg:block bg-white rounded-xl border border-slate-200 overflow-x-auto">
+          <div v-else class="hidden lg:block bg-white dark:bg-[#0f172a] rounded-2xl border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark overflow-x-auto">
             <table class="w-full text-left border-collapse text-xs">
               <thead>
-                <tr class="bg-[#f8fafc] text-[#64748b] border-b border-[#e2e8f0] whitespace-nowrap">
-                  <th class="py-2.5 px-3">#</th>
-                  <th class="py-2.5 px-3">股票</th>
-                  <th class="py-2.5 px-3">当前信号（卖点 / 买点）</th>
-                  <th class="py-2.5 px-3 text-center">评分</th>
-                  <th class="py-2.5 px-3 text-right">现价 / 涨跌</th>
-                  <th class="py-2.5 px-3 text-right">成本 / 浮盈</th>
-                  <th class="py-2.5 px-3 text-right">成交额(亿)</th>
-                  <th class="py-2.5 px-3 text-right">中枢区间</th>
-                  <th class="py-2.5 px-3 text-right">防守止损位</th>
-                  <th class="py-2.5 px-3 text-left sticky right-0 z-20 bg-[#f8fafc] shadow-[-6px_0_10px_-4px_rgba(15,23,42,0.08)]">操作</th>
+                <tr class="bg-slate-50/90 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-b border-slate-200/80 dark:border-slate-800 whitespace-nowrap">
+                  <th class="py-3 px-3.5 font-semibold">#</th>
+                  <th class="py-3 px-3.5 font-semibold">股票</th>
+                  <th class="py-3 px-3.5 font-semibold">当前信号（卖点 / 买点）</th>
+                  <th class="py-3 px-3.5 text-center font-semibold">评分</th>
+                  <th class="py-3 px-3.5 text-right font-semibold">现价 / 涨跌</th>
+                  <th class="py-3 px-3.5 text-right font-semibold">成本 / 浮盈</th>
+                  <th class="py-3 px-3.5 text-right font-semibold">成交额(亿)</th>
+                  <th class="py-3 px-3.5 text-right font-semibold">中枢区间</th>
+                  <th class="py-3 px-3.5 text-right font-semibold">防守止损位</th>
+                  <th class="py-3 px-3.5 text-left font-semibold sticky right-0 z-20 bg-slate-50/95 dark:bg-slate-800 shadow-[-6px_0_10px_-4px_rgba(15,23,42,0.08)]">操作</th>
                 </tr>
               </thead>
-              <tbody class="divide-y divide-slate-100">
+              <tbody class="divide-y divide-slate-100 dark:divide-slate-800/80">
                 <tr
                   v-for="(h, idx) in holdingRows"
                   :key="h.code"
                   @click="openStockKline(h, holdingRows)"
-                  class="hover:bg-slate-50/80 border-l-4 cursor-pointer"
-                  :class="h.sig?.sell_level === 'danger' ? 'border-l-[#dc2626] bg-[#fffbfb]' : h.sig?.sell_level === 'warn' ? 'border-l-[#d97706] bg-[#fffdf5]' : h.sig?.sell_level === 'safe' ? 'border-l-[#059669] bg-white' : 'border-l-transparent bg-white'"
+                  class="hover:bg-slate-50/80 dark:hover:bg-slate-800/40 border-l-4 cursor-pointer transition-colors"
+                  :class="h.sig?.sell_level === 'danger' ? 'border-l-[#dc2626] bg-[#fffbfb] dark:bg-rose-950/15' : h.sig?.sell_level === 'warn' ? 'border-l-[#d97706] bg-[#fffdf5] dark:bg-amber-950/15' : h.sig?.sell_level === 'safe' ? 'border-l-[#059669] bg-white dark:bg-transparent' : 'border-l-transparent bg-white dark:bg-transparent'"
                 >
-                  <td class="py-2.5 px-3 font-mono text-slate-400">{{ idx + 1 }}</td>
-                  <td class="py-2.5 px-3 whitespace-nowrap">
-                    <div class="flex items-center gap-1">
-                      <span class="font-bold text-[13px] text-slate-900">{{ h.name }}</span>
+                  <td class="py-3 px-3.5 num-tabular text-slate-400">{{ idx + 1 }}</td>
+                  <td class="py-3 px-3.5 whitespace-nowrap">
+                    <div class="flex items-center gap-1.5">
+                      <span class="font-bold text-[13px] text-slate-900 dark:text-slate-100">{{ h.name }}</span>
                       <span :class="['text-[10px] px-1 rounded font-bold', getBoardTag(h.code).cls]">{{ getBoardTag(h.code).label }}</span>
-                      <span v-if="h.industry" class="text-[10px] px-1.5 py-0.5 rounded bg-[#f1f5f9] text-[#475569]">{{ h.industry }}</span>
+                      <span v-if="h.industry" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">{{ h.industry }}</span>
                     </div>
-                    <div class="text-[11px] font-mono text-slate-400">{{ h.code }}<span v-if="h.shares"> · {{ h.shares }}股</span></div>
+                    <div class="text-[11px] num-tabular text-slate-400 mt-0.5">{{ h.code }}<span v-if="h.shares"> · {{ h.shares }}股</span></div>
                   </td>
-                  <td class="py-2.5 px-3 whitespace-nowrap">
+                  <td class="py-3 px-3.5 whitespace-nowrap">
                     <div class="inline-flex items-center gap-1.5 flex-nowrap whitespace-nowrap">
-                      <span v-if="h.sig?.sell_badge" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', sellBadgeClass(h.sig.sell_level)]">
+                      <span v-if="h.sig?.sell_badge" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap', sellBadgeClass(h.sig.sell_level)]">
                         {{ h.sig.sell_badge }}
                       </span>
-                      <span v-if="h.sig?.buy_type" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', buyTagClass(h.sig.buy_type)]">
+                      <span v-if="h.sig?.buy_type" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap', buyTagClass(h.sig.buy_type)]">
                         {{ h.sig.buy_type }}·{{ h.sig.buy_strength }}
                       </span>
-                      <span v-if="h.sig?.high_win_buy" class="px-2 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
-                      <span v-if="h.sig?.daily_tag" class="px-2 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0] font-semibold">{{ h.sig.daily_tag }}</span>
-                      <span v-if="h.sig?.sector_chan_tag" :class="['px-2 py-0.5 rounded text-[11px] whitespace-nowrap', sectorTagClass(h.sig.sector_chan_tag)]">{{ h.sig.sector_chan_tag }}</span>
-                      <span v-for="wt in (h.sig?.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded text-[11px] whitespace-nowrap bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
+                      <span v-if="h.sig?.high_win_buy" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
+                      <span v-if="h.sig?.daily_tag" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0] font-semibold">{{ h.sig.daily_tag }}</span>
+                      <span v-if="h.sig?.sector_chan_tag" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap', sectorTagClass(h.sig.sector_chan_tag)]">{{ h.sig.sector_chan_tag }}</span>
+                      <span v-for="wt in (h.sig?.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
                     </div>
                   </td>
-                  <td class="py-2.5 px-3 text-center">
-                    <span v-if="h.score" :title="h.scoreDetail || ''" :class="['inline-flex items-center justify-center min-w-[34px] h-[22px] px-2 rounded-full text-xs whitespace-nowrap cursor-help', scoreBadgeClass(h.score)]">{{ h.score }}</span>
-                    <span v-else class="text-slate-300">--</span>
+                  <td class="py-3 px-3.5 text-center">
+                    <span v-if="h.score" :title="h.scoreDetail || ''" :class="['inline-flex items-center justify-center min-w-[34px] h-[22px] px-2 rounded-full text-xs whitespace-nowrap cursor-help num-tabular', scoreBadgeClass(h.score)]">{{ h.score }}</span>
+                    <span v-else class="text-slate-300 dark:text-slate-600">--</span>
                   </td>
-                  <td class="py-2.5 px-3 text-right font-mono">
+                  <td class="py-3 px-3.5 text-right num-tabular">
                     <div class="font-bold text-[13px]" :class="h.pct >= 0 ? 'text-up' : 'text-down'">{{ h.price ? h.price.toFixed(2) : '--' }}</div>
                     <div class="text-[11px]" :class="h.pct >= 0 ? 'text-up' : 'text-down'">{{ fmtPct(h.pct) }}</div>
                   </td>
-                  <td class="py-2.5 px-3 text-right font-mono">
-                    <div class="font-semibold text-slate-800">{{ h.cost_price ? h.cost_price.toFixed(3) : '--' }}</div>
+                  <td class="py-3 px-3.5 text-right num-tabular">
+                    <div class="font-semibold text-slate-700 dark:text-slate-200">{{ h.cost_price ? h.cost_price.toFixed(3) : '--' }}</div>
                     <div class="text-[11px] font-bold" :class="h.pnlPct >= 0 ? 'text-up' : 'text-down'">{{ fmtPct(h.pnlPct) }}</div>
                   </td>
-                  <td class="py-2.5 px-3 text-right font-mono text-xs text-slate-700 whitespace-nowrap">
+                  <td class="py-3 px-3.5 text-right num-tabular text-xs text-slate-600 dark:text-slate-300 whitespace-nowrap">
                     {{ h.amount_yi ? `${h.amount_yi} 亿` : '--' }}
                   </td>
-                  <td class="py-2.5 px-3 text-right font-mono text-xs text-[#2563eb] whitespace-nowrap">
+                  <td class="py-3 px-3.5 text-right num-tabular text-xs text-blue-600 dark:text-blue-400 whitespace-nowrap">
                     {{ h.sig?.zhongshu?.zg ? `${h.sig.zhongshu.zd.toFixed(2)} ~ ${h.sig.zhongshu.zg.toFixed(2)}` : '--' }}
                   </td>
-                  <td class="py-2.5 px-3 text-right font-mono text-xs font-semibold text-[#b45309] whitespace-nowrap">
+                  <td class="py-3 px-3.5 text-right num-tabular text-xs font-semibold text-amber-700 dark:text-amber-400 whitespace-nowrap">
                     {{ h.sig?.stop_loss_px || '--' }}
                   </td>
                   <td
-                    class="py-2.5 px-3 text-left whitespace-nowrap space-x-1 sticky right-0 z-10 shadow-[-6px_0_10px_-4px_rgba(15,23,42,0.08)]"
-                    :class="h.sig?.sell_level === 'danger' ? 'bg-[#fffbfb]' : h.sig?.sell_level === 'warn' ? 'bg-[#fffdf5]' : 'bg-white'"
+                    class="py-3 px-3.5 text-left whitespace-nowrap space-x-1 sticky right-0 z-10 shadow-[-6px_0_10px_-4px_rgba(15,23,42,0.08)]"
+                    :class="h.sig?.sell_level === 'danger' ? 'bg-[#fffbfb] dark:bg-[#19121a]' : h.sig?.sell_level === 'warn' ? 'bg-[#fffdf5] dark:bg-[#191713]' : 'bg-white dark:bg-[#0f172a]'"
                     @click.stop
                   >
-                    <button @click="openStockKline(h, holdingRows)" class="px-2.5 py-1 rounded-md bg-[#2563eb] text-white font-semibold hover:bg-[#1d4ed8]">📊 K线</button>
-                    <button @click="openSellModal(h)" class="px-2.5 py-1 rounded-md bg-white border border-[#e2e8f0] text-slate-700 font-semibold hover:bg-slate-50">💰 卖出</button>
-                    <button @click="openHoldingModal(h)" class="px-2.5 py-1 rounded-md bg-white border border-[#e2e8f0] text-slate-700 hover:bg-slate-50">✏️ 成本</button>
-                    <button @click="removeHolding(h.code)" class="px-2.5 py-1 rounded-md bg-white border border-[#e2e8f0] text-slate-600 hover:text-red-600 hover:border-red-200">删除</button>
+                    <button @click="openStockKline(h, holdingRows)" class="px-2.5 py-1 rounded-lg bg-blue-600 text-white font-semibold hover:bg-blue-700 transition">📊 K线</button>
+                    <button @click="openSellModal(h)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold hover:bg-slate-50 dark:hover:bg-slate-700 transition">💰 卖出</button>
+                    <button @click="openHoldingModal(h)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 transition">✏️ 成本</button>
+                    <button @click="removeHolding(h.code)" class="px-2.5 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-500 hover:text-rose-600 hover:border-rose-200 transition">删除</button>
                   </td>
                 </tr>
               </tbody>
@@ -686,36 +738,56 @@
       </div>
     </main>
 
-    <!-- Add/Edit Holding Modal -->
-    <div v-if="showHoldModal" class="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" @click.self="showHoldModal = false">
-      <div class="bg-white rounded-2xl w-full max-w-sm p-4 space-y-3 shadow-xl">
+    <!-- Add/Edit Holding Modal (With Stock Search Autocomplete) -->
+    <div v-if="showHoldModal" class="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-[2px] flex items-center justify-center p-4" @click.self="showHoldModal = false">
+      <div class="bg-white dark:bg-[#0f172a] border border-slate-200/80 dark:border-slate-800 rounded-2xl w-full max-w-sm p-5 space-y-3.5 shadow-2xl">
         <div class="flex items-center justify-between">
-          <h3 class="font-bold text-sm">保存持仓</h3>
-          <button @click="showHoldModal = false" class="text-slate-400 text-lg">×</button>
+          <h3 class="font-bold text-sm text-slate-900 dark:text-slate-100">保存持仓</h3>
+          <button @click="showHoldModal = false" class="text-slate-400 hover:text-slate-600 text-lg leading-none">×</button>
         </div>
-        <div class="space-y-2 text-xs">
-          <div>
-            <label class="text-slate-500 block mb-1">股票代码 *</label>
-            <input v-model="holdForm.code" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" placeholder="6位代码 如 002292" />
+        <div class="space-y-2.5 text-xs">
+          <div class="relative">
+            <label class="text-slate-500 dark:text-slate-400 block mb-1">股票代码 / 名称 / 拼音 *</label>
+            <input
+              v-model="holdForm.code"
+              @input="onHoldModalSearch"
+              @focus="showHoldModalDrop = true"
+              class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 outline-none focus:border-blue-500"
+              placeholder="输入 6位代码、名称或拼音首字母"
+            />
+            <div
+              v-if="showHoldModalDrop && holdModalHits.length"
+              class="absolute left-0 right-0 top-[62px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl shadow-xl z-50 max-h-48 overflow-y-auto divide-y divide-slate-100 dark:divide-slate-800"
+            >
+              <button
+                v-for="s in holdModalHits"
+                :key="s.code"
+                @mousedown.prevent="pickHoldModalStock(s)"
+                class="w-full px-3 py-2 text-left hover:bg-blue-50 dark:hover:bg-slate-800 flex items-center justify-between text-xs"
+              >
+                <span class="font-bold text-slate-900 dark:text-slate-100">{{ s.name }} <span class="font-mono font-normal text-slate-400">{{ s.code }}</span></span>
+                <span class="text-[11px] text-slate-400">{{ s.ind || s.industry }}</span>
+              </button>
+            </div>
           </div>
           <div>
-            <label class="text-slate-500 block mb-1">名称</label>
-            <input v-model="holdForm.name" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+            <label class="text-slate-500 dark:text-slate-400 block mb-1">股票名称</label>
+            <input v-model="holdForm.name" class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 outline-none focus:border-blue-500" placeholder="自动识别或手动输入" />
           </div>
-          <div class="grid grid-cols-2 gap-2">
+          <div class="grid grid-cols-2 gap-2.5">
             <div>
-              <label class="text-slate-500 block mb-1">成本价</label>
-              <input v-model.number="holdForm.cost_price" type="number" step="0.001" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+              <label class="text-slate-500 dark:text-slate-400 block mb-1">成本价 (元)</label>
+              <input v-model.number="holdForm.cost_price" type="number" step="0.001" class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 num-tabular outline-none focus:border-blue-500" />
             </div>
             <div>
-              <label class="text-slate-500 block mb-1">持股数</label>
-              <input v-model.number="holdForm.shares" type="number" step="100" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" />
+              <label class="text-slate-500 dark:text-slate-400 block mb-1">持股数 (股)</label>
+              <input v-model.number="holdForm.shares" type="number" step="100" class="w-full border border-slate-300 dark:border-slate-700 rounded-xl px-3 py-2 num-tabular outline-none focus:border-blue-500" />
             </div>
           </div>
         </div>
-        <div class="flex justify-end gap-2">
-          <button @click="showHoldModal = false" class="px-3 py-1.5 rounded-lg bg-slate-100 text-xs">取消</button>
-          <button @click="saveHolding" class="px-4 py-1.5 rounded-lg bg-blue-600 text-white text-xs font-bold">保存到云端</button>
+        <div class="flex justify-end gap-2 pt-1">
+          <button @click="showHoldModal = false" class="px-3.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold">取消</button>
+          <button @click="saveHolding" class="px-4 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold shadow-sm transition">保存到云端</button>
         </div>
       </div>
     </div>
@@ -790,6 +862,7 @@
       :in-watch="klineStock ? watchCodeSet.has(klineStock.code) : false"
       :nav-index="klineNavIdx"
       :nav-total="klineNavList.length"
+      :dark="isDark"
       @close="klineVisible = false"
       @nav-step="stepKlineNav"
       @add-holding="(s) => { klineVisible = false; openHoldingModal({ ...s, cost_price: s.price || 0, shares: 1000 }); }"
@@ -816,10 +889,35 @@
     <!-- V3.1 Strategy Guide Modal -->
     <GuideModal :visible="showGuideModal" @close="showGuideModal = false" />
 
+    <!-- Native Mobile Fixed Bottom Navigation Bar (4 Tabs, Hiding PC-Only Alerts) -->
+    <nav
+      class="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 dark:bg-[#0f172a]/95 backdrop-blur-md border-t border-slate-200/80 dark:border-slate-800 grid grid-cols-4 px-1 pt-1.5"
+      style="padding-bottom: max(6px, var(--safe-bottom));"
+    >
+      <button
+        v-for="tb in mobileTabs"
+        :key="tb.id"
+        @click="activeTab = tb.id"
+        class="flex flex-col items-center justify-center gap-0.5 py-1 rounded-xl transition relative"
+        :class="activeTab === tb.id ? 'text-blue-600 dark:text-blue-400' : 'text-slate-500 dark:text-slate-400'"
+      >
+        <span
+          class="text-[17px] leading-none px-3 py-1 rounded-full transition"
+          :class="activeTab === tb.id ? 'bg-blue-50 dark:bg-blue-950/70' : ''"
+        >{{ tb.icon }}</span>
+        <span class="text-[10px] font-bold leading-tight">{{ tb.shortLabel }}</span>
+        <span
+          v-if="tb.badge"
+          class="absolute top-0.5 right-[18%] min-w-[16px] h-4 px-1 rounded-full text-[9px] font-bold font-mono inline-flex items-center justify-center"
+          :class="activeTab === tb.id ? 'bg-blue-600 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'"
+        >{{ tb.badge }}</span>
+      </button>
+    </nav>
+
     <!-- Toast Notification -->
     <div
       v-if="toastMsg"
-      class="fixed bottom-5 right-5 z-[99] bg-slate-900 text-white px-4 py-2.5 rounded-lg text-xs font-semibold shadow-xl"
+      class="fixed bottom-20 lg:bottom-5 right-4 lg:right-5 z-[99] bg-slate-900 dark:bg-slate-100 text-white dark:text-slate-900 px-4 py-2.5 rounded-xl text-xs font-semibold shadow-xl"
     >
       {{ toastMsg }}
     </div>
@@ -843,6 +941,18 @@ const autoRefresh = ref(isTradingHours());
 const refreshing = ref(false);
 const lastUpdated = ref('');
 const showGuideModal = ref(false);
+
+// Light / Dark Theme Toggle
+const isDark = ref(localStorage.getItem('chan_theme') === 'dark');
+function applyTheme(dark: boolean) {
+  document.documentElement.classList.toggle('dark', dark);
+  localStorage.setItem('chan_theme', dark ? 'dark' : 'light');
+}
+applyTheme(isDark.value);
+function toggleTheme() {
+  isDark.value = !isDark.value;
+  applyTheme(isDark.value);
+}
 
 const holdings = ref<Holding[]>([]);
 const watchlist = ref<WatchItem[]>([]);
@@ -1040,6 +1150,13 @@ const tabs = computed(() => [
   { id: 'alerts' as const, label: '🔔 盯盘', badge: alertConfig.value.enabled ? 'ON' : undefined },
 ]);
 
+const mobileTabs = computed(() => [
+  { id: 'holdings' as const, icon: '🛡️', shortLabel: '持仓', badge: holdings.value.length || undefined },
+  { id: 'watchlist' as const, icon: '⭐', shortLabel: '自选', badge: watchlist.value.length || undefined },
+  { id: 'screener' as const, icon: '🎯', shortLabel: '选股', badge: screenResults.value.length || undefined },
+  { id: 'journal' as const, icon: '📒', shortLabel: '复盘', badge: trades.value.length || undefined },
+]);
+
 // Holdings sorting
 const holdingSort = ref<'risk' | 'pnl' | 'pct' | 'order'>('risk');
 const RISK_ORDER: Record<string, number> = { danger: 0, warn: 1, neutral: 2, safe: 3 };
@@ -1065,6 +1182,36 @@ const holdingRows = computed(() => {
 const holdingTotalPnl = computed(() =>
   holdingRows.value.reduce((sum, h) => sum + (h.price > 0 && h.cost_price > 0 ? (h.price - h.cost_price) * (h.shares || 0) : 0), 0)
 );
+
+const holdingStats = computed(() => {
+  let marketValue = 0;
+  let costValue = 0;
+  let todayPnl = 0;
+  let upCount = 0;
+  let downCount = 0;
+  let dangerCount = 0;
+  let warnCount = 0;
+  let safeCount = 0;
+  for (const h of holdingRows.value) {
+    const sh = h.shares || 0;
+    const px = h.price || 0;
+    const cp = h.cost_price || 0;
+    if (px > 0 && sh > 0) {
+      marketValue += px * sh;
+      const prevClose = px / (1 + (h.pct || 0) / 100);
+      todayPnl += (px - prevClose) * sh;
+    }
+    if (cp > 0 && sh > 0) costValue += cp * sh;
+    if (h.pct > 0) upCount++;
+    else if (h.pct < 0) downCount++;
+    const lv = h.sig?.sell_level;
+    if (lv === 'danger') dangerCount++;
+    else if (lv === 'warn') warnCount++;
+    else if (lv === 'safe') safeCount++;
+  }
+  const totalPnlPct = costValue > 0 ? (holdingTotalPnl.value / costValue) * 100 : 0;
+  return { marketValue, costValue, totalPnlPct, todayPnl, upCount, downCount, dangerCount, warnCount, safeCount };
+});
 
 // Watchlist quick-add + filters + 7 pills
 const watchAddQuery = ref('');
@@ -1288,8 +1435,28 @@ async function changePeriod(p: 'm30' | 'm15') {
 // Holding CRUD
 const showHoldModal = ref(false);
 const holdForm = reactive({ code: '', name: '', industry: '', market: '', cost_price: 0, shares: 1000 });
+const holdModalHits = ref<any[]>([]);
+const showHoldModalDrop = ref(false);
+
+async function onHoldModalSearch() {
+  const q = holdForm.code.trim();
+  if (!q) { holdModalHits.value = []; return; }
+  const res = await api.searchStocks(q, 8).catch(() => ({ items: [] }));
+  holdModalHits.value = res.items || [];
+  showHoldModalDrop.value = true;
+}
+
+function pickHoldModalStock(s: any) {
+  holdForm.code = s.code;
+  holdForm.name = s.name;
+  holdForm.industry = s.ind || s.industry || '';
+  holdForm.market = s.market || '';
+  showHoldModalDrop.value = false;
+}
 
 function openHoldingModal(h?: Partial<Holding>) {
+  holdModalHits.value = [];
+  showHoldModalDrop.value = false;
   if (h) {
     Object.assign(holdForm, { code: h.code || '', name: h.name || '', industry: h.industry || '', market: h.market || '', cost_price: h.cost_price || 0, shares: h.shares || 1000 });
   } else {
@@ -1299,15 +1466,16 @@ function openHoldingModal(h?: Partial<Holding>) {
 }
 
 async function saveHolding() {
-  const code = holdForm.code.trim();
+  let code = holdForm.code.trim();
   if (!code) return;
-  if (!holdForm.name) {
-    const eng = getChanEngine() as any;
-    const hits = await eng.searchStocks(code, 1).catch(() => []);
-    if (hits?.[0]) {
-      holdForm.name = hits[0].name;
-      holdForm.industry = hits[0].ind || hits[0].industry || '';
-      holdForm.market = hits[0].market || '';
+  if (!/^\d{6}$/.test(code) || !holdForm.name) {
+    const res = await api.searchStocks(code, 1).catch(() => ({ items: [] }));
+    const hit = res.items?.[0];
+    if (hit) {
+      code = hit.code;
+      holdForm.name = hit.name;
+      holdForm.industry = hit.ind || hit.industry || '';
+      holdForm.market = hit.market || '';
     }
   }
   await api.upsertHolding({ ...holdForm, code });
@@ -1488,6 +1656,7 @@ onMounted(async () => {
     showSearchDrop.value = false;
     showWatchDrop.value = false;
     showHoldDrop.value = false;
+    showHoldModalDrop.value = false;
   });
   await loadBootstrap();
   timer = setInterval(() => {
