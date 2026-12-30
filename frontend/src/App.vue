@@ -87,9 +87,9 @@
           <button
             @click="toggleAutoRefresh"
             :class="['px-2 h-8 rounded-lg text-xs font-semibold border transition whitespace-nowrap', autoRefresh ? 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300' : 'bg-white dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-500']"
-            title="交易时段每10秒自动刷新实时价"
+            title="交易时段每5秒自动刷新实时价"
           >
-            ⏱<span class="hidden sm:inline ml-0.5">{{ autoRefresh ? '10s' : '暂停' }}</span>
+            ⏱<span class="hidden sm:inline ml-0.5">{{ autoRefresh ? '5s' : '暂停' }}</span>
           </button>
           <button
             @click="refreshAll(true)"
@@ -1390,6 +1390,7 @@ async function refreshMarketHeader() {
 }
 
 async function refreshAll(_full = false) {
+  if (refreshing.value) return;
   refreshing.value = true;
   try {
     const allTargets = [
@@ -1663,7 +1664,7 @@ onMounted(async () => {
     if (autoRefresh.value && !document.hidden && activeTab.value !== 'alerts') {
       refreshAll(false);
     }
-  }, 10000);
+  }, 5000);
 });
 
 onBeforeUnmount(() => {
