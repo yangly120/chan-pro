@@ -10,8 +10,9 @@ from typing import Any
 
 import httpx
 
+from .chan_core import analyze_chan_full, calc_tech_score
 from .config import FRONTEND_DIST_DIR, PROJECT_ROOT
-from .monitor import analyze_chan_v31, calc_tech_score, to_symbol
+from .monitor import to_symbol
 
 _stock_list_cache: list[dict[str, Any]] | None = None
 _quotes_cache: dict[str, Any] = {"ts": 0.0, "quotes": {}, "sectors": [], "ind_by_code": {}}
@@ -258,14 +259,14 @@ async def _run_screen_job(job_id: str, period: str, require_resonance: bool, sec
                         nonlocal s_done
                         async with sec_sem:
                             bars = await _build_sector_kline(client, sec["name"], quotes, ind_by_code, period, 3)
-                        sa = analyze_chan_v31(bars, period)
+                        sa = analyze_chan_full(bars, period, 0.0, include_chart=False)
                         s_done += 1
                         if s_done % 8 == 0 or s_done == len(all_secs):
                             job["msg"] = f"正在扫描行业缠论中枢与买点 ({s_done}/{len(all_secs)})..."
                             job["pct"] = 18 + round(24 * s_done / max(len(all_secs), 1))
                         if not sa or sa["top_div"] or sa["sell_level"] == "danger":
                             return
-                        if sa["buy_type"] in ("三买", "二买") or sa["price"] > sa["zg"]:
+                        if sa["buy_type"] in ("三买", "二买") or sa["price"] > sa["zhongshu"]["zg"]:
                             passed.append(sec["name"])
                             sector_chan_tag[sec["name"]] = (
                                 f"板块{sa['buy_type']}" if sa["buy_type"] in ("三买", "二买") else "板块中枢之上"
@@ -307,23 +308,23 @@ async def _run_screen_job(job_id: str, period: str, require_resonance: bool, sec
                 nonlocal done
                 async with stock_sem:
                     bars = await _fetch_kline(client, q["code"], period, 240)
-                    a = analyze_chan_v31(bars, period)
+                    a = analyze_chan_full(bars, period, 0.0, include_chart=False)
                     if a and a.get("buy_type"):
                         daily_tag = ""
                         pass_res = True
                         if period != "day":
                             d_bars = await _fetch_kline(client, q["code"], "day", 180)
-                            da = analyze_chan_v31(d_bars, "day")
+                            da = analyze_chan_full(d_bars, "day", 0.0, include_chart=False)
                             daily_ok = bool(da and da["sell_level"] != "danger" and not da["top_div"])
                             if not daily_ok:
                                 if require_resonance:
                                     pass_res = False
                             elif a["buy_type"] in ("三买", "二买"):
-                                if da["price"] < da["zd"]:
+                                if da["price"] < da["zhongshu"]["zd"]:
                                     if require_resonance:
                                         pass_res = False
                                 else:
-                                    daily_tag = "日线中枢之上·强共振" if da["price"] > da["zg"] else "日线中枢内·稳健共振"
+                                    daily_tag = "日线中枢之上·强共振" if da["price"] > da["zhongshu"]["zg"] else "日线中枢内·稳健共振"
                             else:
                                 daily_tag = "日线同步底背驰" if da["bottom_div"] else "日线未破位"
 
@@ -347,14 +348,14 @@ async def _run_screen_job(job_id: str, period: str, require_resonance: bool, sec
                                     "tech_score": ts["score"] or 0,
                                     "score_detail": ts["detail"],
                                     "daily_tag": daily_tag,
-                                    "high_win_buy": a["high_win"],
+                                    "high_win_buy": a["high_win_buy"],
                                     "vol_ratio": a["vol_ratio"],
                                     "boll_pos": a["boll_pos"],
                                     "kdj_j": a["kdj_j"],
                                     "warn_tags": a["warn_tags"],
-                                    "zg": a["zg"],
-                                    "zd": a["zd"],
-                                    "stop_loss_px": a["stop_loss"],
+                                    "zg": a["zhongshu"]["zg"],
+                                    "zd": a["zhongshu"]["zd"],
+                                    "stop_loss_px": a["stop_loss_px"],
                                 }
                             )
                 done += 1
