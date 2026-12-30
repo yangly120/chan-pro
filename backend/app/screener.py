@@ -341,32 +341,35 @@ async def _run_screen_job(job_id: str, period: str, require_resonance: bool, sec
                             sec_name = ind_by_code.get(q["code"], "")
                             sec_tag = sector_chan_tag.get(sec_name, "")
                             ts = calc_tech_score(a, daily_tag, sec_tag)
-                            hits.append(
-                                {
-                                    "code": q["code"],
-                                    "name": q["name"],
-                                    "ind": sec_name,
-                                    "sector_chan_tag": sec_tag,
-                                    "price": q["price"],
-                                    "pct_chg": q["pct_chg"],
-                                    "amount_yi": q["amount_yi"],
-                                    "mcap_yi": q["mcap_yi"],
-                                    "buy_type": a["buy_type"],
-                                    "buy_strength": a["buy_strength"],
-                                    "buy_score": ts["score"] or 0,
-                                    "tech_score": ts["score"] or 0,
-                                    "score_detail": ts["detail"],
-                                    "daily_tag": daily_tag,
-                                    "high_win_buy": a["high_win_buy"],
-                                    "vol_ratio": a["vol_ratio"],
-                                    "boll_pos": a["boll_pos"],
-                                    "kdj_j": a["kdj_j"],
-                                    "warn_tags": a["warn_tags"],
-                                    "zg": a["zhongshu"]["zg"],
-                                    "zd": a["zhongshu"]["zd"],
-                                    "stop_loss_px": a["stop_loss_px"],
-                                }
-                            )
+                            if (ts["score"] or 0) < 80:
+                                pass
+                            else:
+                                hits.append(
+                                    {
+                                        "code": q["code"],
+                                        "name": q["name"],
+                                        "ind": sec_name,
+                                        "sector_chan_tag": sec_tag,
+                                        "price": q["price"],
+                                        "pct_chg": q["pct_chg"],
+                                        "amount_yi": q["amount_yi"],
+                                        "mcap_yi": q["mcap_yi"],
+                                        "buy_type": a["buy_type"],
+                                        "buy_strength": a["buy_strength"],
+                                        "buy_score": ts["score"] or 0,
+                                        "tech_score": ts["score"] or 0,
+                                        "score_detail": ts["detail"],
+                                        "daily_tag": daily_tag,
+                                        "high_win_buy": a["high_win_buy"],
+                                        "vol_ratio": a["vol_ratio"],
+                                        "boll_pos": a["boll_pos"],
+                                        "kdj_j": a["kdj_j"],
+                                        "warn_tags": a["warn_tags"],
+                                        "zg": a["zhongshu"]["zg"],
+                                        "zd": a["zhongshu"]["zd"],
+                                        "stop_loss_px": a["stop_loss_px"],
+                                    }
+                                )
                 done += 1
                 if done % 20 == 0 or done == len(scan_pool):
                     job["msg"] = f"Python 后端全量扫描个股 ({done}/{len(scan_pool)})，已命中 {len(hits)} 只..."
