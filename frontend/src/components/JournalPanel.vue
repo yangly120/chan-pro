@@ -330,8 +330,15 @@
             <label class="text-slate-500 block mb-1">买入信号</label>
             <input v-model="form.buy_signal" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" placeholder="三买/二买高胜率" />
           </div>
+          <div>
+            <label class="text-slate-500 block mb-1">卖出原因</label>
+            <select v-model="form.sell_signal" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+              <option value="">请选择</option>
+              <option v-for="r in SELL_REASONS" :key="r" :value="r">{{ r }}</option>
+            </select>
+          </div>
           <div class="col-span-2">
-            <label class="text-slate-500 block mb-1">卖出信号 / 复盘总结</label>
+            <label class="text-slate-500 block mb-1">复盘总结 / 笔记</label>
             <input v-model="form.note" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" placeholder="记录执行纪律、卖点或教训" />
           </div>
         </div>
@@ -350,7 +357,7 @@ import * as echarts from 'echarts';
 import { api, type TradeRecord } from '../services/api';
 import { calcTradingDays, fmtAmt, fmtPct, getBoardTag, todayStr } from '../utils/chan';
 
-const SELL_REASONS = ['顶背驰止盈', '峰值回撤止盈', '-8%硬止损', '破中枢止损', '3日未盈换股', '手动止盈', '手动止损', '调仓换股'];
+const SELL_REASONS = ['顶背驰一卖', '顶背驰止盈', '峰值回撤止盈', '保本止盈', '-8%硬止损', '破中枢止损', '日线破位止损', '3日未盈换股', '手动止盈', '手动止损', '调仓换股'];
 
 const props = defineProps<{ trades: TradeRecord[]; dark?: boolean }>();
 const emit = defineEmits<{

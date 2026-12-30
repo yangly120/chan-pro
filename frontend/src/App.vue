@@ -9,7 +9,7 @@
             <span class="w-7 h-7 rounded-lg bg-gradient-to-br from-blue-600 to-indigo-600 text-white inline-flex items-center justify-center text-sm shadow-sm">📈</span>
             <span class="hidden sm:inline-flex items-center font-extrabold text-[15px] tracking-tight text-slate-900 dark:text-slate-100">
               缠论看板
-              <span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 font-bold border border-blue-100 dark:border-blue-800/60">Pro V3.2</span>
+              <span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded-md bg-blue-50 dark:bg-blue-950/60 text-blue-600 dark:text-blue-300 font-bold border border-blue-100 dark:border-blue-800/60">Pro V3.3</span>
             </span>
           </div>
 
@@ -289,6 +289,7 @@
                       <span v-if="h.sig?.high_win_buy" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
                       <span v-if="h.sig?.daily_tag" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap border font-semibold', (h.sig.daily_tag.includes('顶背驰') || h.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ h.sig.daily_tag }}</span>
                       <span v-if="h.sig?.sector_chan_tag" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap', sectorTagClass(h.sig.sector_chan_tag)]">{{ h.sig.sector_chan_tag }}</span>
+                      <span v-if="h.cost_price > 0 && h.pnlPct >= 3" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-teal-50 text-teal-700 border border-teal-200 font-bold" :title="`已达 V3.3 +3% 短线保本触发线，建议将止损位上移至成本+0.5% (${(h.cost_price * 1.005).toFixed(2)})`">🛡️ 浮盈≥3%·保本 {{ (h.cost_price * 1.005).toFixed(2) }}</span>
                       <span v-for="wt in (h.sig?.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
                     </div>
                   </td>
@@ -310,8 +311,8 @@
                   <td class="py-3 px-3.5 text-right num-tabular text-xs text-blue-600 dark:text-blue-400 whitespace-nowrap">
                     {{ h.sig?.zhongshu?.zg ? `${h.sig.zhongshu.zd.toFixed(2)} ~ ${h.sig.zhongshu.zg.toFixed(2)}` : '--' }}
                   </td>
-                  <td class="py-3 px-3.5 text-right num-tabular text-xs font-semibold text-amber-700 dark:text-amber-400 whitespace-nowrap">
-                    {{ h.sig?.stop_loss_px || '--' }}
+                  <td class="py-3 px-3.5 text-right num-tabular text-xs font-semibold whitespace-nowrap" :class="(h.cost_price > 0 && h.pnlPct >= 3) ? 'text-teal-700 dark:text-teal-400' : 'text-amber-700 dark:text-amber-400'">
+                    {{ (h.cost_price > 0 && h.pnlPct >= 3) ? Math.max(Number(h.sig?.stop_loss_px || 0), Number((h.cost_price * 1.005).toFixed(2))).toFixed(2) : (h.sig?.stop_loss_px || '--') }}
                   </td>
                   <td
                     class="py-3 px-3.5 text-left whitespace-nowrap space-x-1 sticky right-0 z-10 shadow-[-6px_0_10px_-4px_rgba(15,23,42,0.08)]"
@@ -365,11 +366,12 @@
                 <span v-if="h.sig?.high_win_buy" class="px-1.5 py-0.5 rounded bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆高胜率</span>
                 <span v-if="h.sig?.daily_tag" :class="['px-1.5 py-0.5 rounded border font-semibold', (h.sig.daily_tag.includes('顶背驰') || h.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ h.sig.daily_tag }}</span>
                 <span v-if="h.sig?.sector_chan_tag" :class="['px-1.5 py-0.5 rounded', sectorTagClass(h.sig.sector_chan_tag)]">{{ h.sig.sector_chan_tag }}</span>
+                <span v-if="h.cost_price > 0 && h.pnlPct >= 3" class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 font-bold">🛡️ 浮盈≥3%·保本 {{ (h.cost_price * 1.005).toFixed(2) }}</span>
                 <span v-for="wt in (h.sig?.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
               </div>
               <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-500 bg-[#f8fafc] rounded-lg px-2.5 py-1.5">
                 <span>中枢 <strong class="text-[#2563eb]">{{ h.sig?.zhongshu?.zg ? `${h.sig.zhongshu.zd.toFixed(2)}~${h.sig.zhongshu.zg.toFixed(2)}` : '--' }}</strong></span>
-                <span>止损 <strong class="text-[#b45309]">{{ h.sig?.stop_loss_px || '--' }}</strong></span>
+                <span>{{ (h.cost_price > 0 && h.pnlPct >= 3) ? '保本止损' : '止损' }} <strong :class="(h.cost_price > 0 && h.pnlPct >= 3) ? 'text-teal-700' : 'text-[#b45309]'">{{ (h.cost_price > 0 && h.pnlPct >= 3) ? Math.max(Number(h.sig?.stop_loss_px || 0), Number((h.cost_price * 1.005).toFixed(2))).toFixed(2) : (h.sig?.stop_loss_px || '--') }}</strong></span>
               </div>
               <div class="pt-1 flex items-center gap-1.5" @click.stop>
                 <button @click="openStockKline(h, holdingRows)" class="flex-1 py-1.5 rounded-lg bg-[#2563eb] text-white text-xs font-semibold">📊 K线</button>
@@ -467,7 +469,6 @@
                     <div class="flex items-center gap-1">
                       <span class="font-bold text-[13px] text-slate-900">{{ w.name }}</span>
                       <span :class="['text-[10px] px-1 rounded font-bold', getBoardTag(w.code).cls]">{{ getBoardTag(w.code).label }}</span>
-                      <span v-if="holdingCodeSet.has(w.code)" class="text-[10px] px-1 rounded bg-blue-100 text-blue-700 font-bold">已持仓</span>
                       <span v-if="w.industry" class="text-[10px] px-1.5 py-0.5 rounded bg-[#f1f5f9] text-[#475569]">{{ w.industry }}</span>
                     </div>
                     <div class="text-[11px] font-mono text-slate-400">{{ w.code }}</div>
@@ -501,7 +502,10 @@
                   </td>
                   <td class="py-2.5 px-3 text-left whitespace-nowrap space-x-1 sticky right-0 z-10 bg-white shadow-[-6px_0_10px_-4px_rgba(15,23,42,0.08)]" @click.stop>
                     <button @click="openStockKline(w, filteredWatchRows)" class="px-2.5 py-1 rounded-md bg-[#2563eb] text-white font-semibold hover:bg-[#1d4ed8]">📊 K线</button>
-                    <button @click="openHoldingModal({ ...w, cost_price: w.price, shares: 1000 })" class="px-2.5 py-1 rounded-md bg-white border border-[#e2e8f0] text-slate-700 font-semibold hover:bg-slate-50">+ 买入</button>
+                    <button
+                      @click="openHoldingModal({ ...w, cost_price: w.price, shares: 1000 })"
+                      :class="['px-2.5 py-1 rounded-md border font-semibold transition', holdingCodeSet.has(w.code) ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-white border-[#e2e8f0] text-slate-700 hover:bg-slate-50']"
+                    >{{ holdingCodeSet.has(w.code) ? '✓ 已持仓' : '+ 买入' }}</button>
                     <button @click="removeWatch(w.code)" class="px-2.5 py-1 rounded-md bg-white border border-[#e2e8f0] text-slate-600 hover:text-red-600 hover:border-red-200">删除</button>
                   </td>
                 </tr>
@@ -518,7 +522,6 @@
                     <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-bold">{{ idx + 1 }}</span>
                     <span class="font-bold text-[14px] text-slate-900">{{ w.name }}</span>
                     <span :class="['text-[10px] px-1 rounded font-bold', getBoardTag(w.code).cls]">{{ getBoardTag(w.code).label }}</span>
-                    <span v-if="holdingCodeSet.has(w.code)" class="text-[10px] px-1 rounded bg-blue-100 text-blue-700 font-bold">已持仓</span>
                     <span v-if="w.industry" class="text-[10px] px-1.5 py-0.5 rounded bg-[#f1f5f9] text-[#475569]">{{ w.industry }}</span>
                     <span v-if="w.score" :class="['text-[10px] px-1.5 py-0.5 rounded-full whitespace-nowrap shrink-0', scoreBadgeClass(w.score)]">{{ w.score }}分</span>
                   </div>
@@ -535,7 +538,7 @@
                 <span v-if="w.sig?.daily_tag" :class="['px-1.5 py-0.5 rounded border font-semibold', (w.sig.daily_tag.includes('顶背驰') || w.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ w.sig.daily_tag }}</span>
                 <span v-if="w.sig?.sector_chan_tag" :class="['px-1.5 py-0.5 rounded', sectorTagClass(w.sig.sector_chan_tag)]">{{ w.sig.sector_chan_tag }}</span>
                 <span v-for="wt in (w.sig?.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
-                <span v-if="!w.sig?.buy_type && w.sig?.sell_badge" :class="['px-1.5 py-0.5 rounded', sellBadgeClass(w.sig.sell_level)]">{{ w.sig.sell_badge }}</span>
+                <span v-if="!w.sig?.buy_type && w.sig?.sell_badge" :class="['px-1.5 py-0.5 rounded', sellBadgeClass(w.sig.sell_level)]">{{ watchStatusLabel(w.sig.sell_badge) }}</span>
               </div>
               <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-500 bg-[#f8fafc] rounded-lg px-2.5 py-1.5">
                 <span>中枢 <strong class="text-[#2563eb]">{{ w.sig?.zhongshu?.zg ? `${w.sig.zhongshu.zd.toFixed(2)}~${w.sig.zhongshu.zg.toFixed(2)}` : '--' }}</strong></span>
@@ -543,7 +546,10 @@
               </div>
               <div class="pt-1 flex items-center gap-1.5" @click.stop>
                 <button @click="openStockKline(w, filteredWatchRows)" class="flex-1 py-1.5 rounded-lg bg-[#2563eb] text-white text-xs font-semibold">📊 K线</button>
-                <button @click="openHoldingModal({ ...w, cost_price: w.price, shares: 1000 })" class="flex-1 py-1.5 rounded-lg bg-white border border-[#e2e8f0] text-slate-700 text-xs font-semibold">+ 买入</button>
+                <button
+                  @click="openHoldingModal({ ...w, cost_price: w.price, shares: 1000 })"
+                  :class="['flex-1 py-1.5 rounded-lg border text-xs font-semibold', holdingCodeSet.has(w.code) ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-white border-[#e2e8f0] text-slate-700']"
+                >{{ holdingCodeSet.has(w.code) ? '✓ 已持仓' : '+ 买入' }}</button>
                 <button @click="removeWatch(w.code)" class="px-3 py-1.5 rounded-lg bg-white border border-red-200 text-red-600 text-xs">删</button>
               </div>
             </div>
@@ -604,7 +610,7 @@
           </div>
 
           <div v-if="!filteredScreenRows.length" class="bg-white rounded-xl p-10 text-center text-slate-400 border border-slate-200 text-sm">
-            {{ screening ? '正在并发扫描全市场缠论结构，请稍候...' : '点击「🚀 一键选股」开始实时扫描 V3.1 高胜率买点' }}
+            {{ screening ? '正在并发扫描全市场缠论结构，请稍候...' : '点击「🚀 一键选股」开始实时扫描 V3.3 高胜率买点' }}
           </div>
 
           <!-- Desktop Table -->
@@ -630,8 +636,6 @@
                     <div class="flex items-center gap-1">
                       <span class="font-bold text-[13px] text-slate-900">{{ s.name }}</span>
                       <span :class="['text-[10px] px-1 rounded font-bold', getBoardTag(s.code).cls]">{{ getBoardTag(s.code).label }}</span>
-                      <span v-if="holdingCodeSet.has(s.code)" class="text-[10px] px-1 rounded bg-blue-100 text-blue-700 font-bold">已持仓</span>
-                      <span v-else-if="watchCodeSet.has(s.code)" class="text-[10px] px-1 rounded bg-amber-100 text-amber-800 font-bold">已观察</span>
                       <span v-if="s.ind || s.industry" class="text-[10px] px-1.5 py-0.5 rounded bg-[#f1f5f9] text-[#475569]">{{ s.ind || s.industry }}</span>
                     </div>
                     <div class="text-[11px] font-mono text-slate-400">{{ s.code }}</div>
@@ -663,8 +667,14 @@
                   </td>
                   <td class="py-2.5 px-3 text-left whitespace-nowrap space-x-1 sticky right-0 z-10 bg-white shadow-[-6px_0_10px_-4px_rgba(15,23,42,0.08)]" @click.stop>
                     <button @click="openStockKline({ ...s, industry: s.ind || s.industry }, filteredScreenRows)" class="px-2.5 py-1 rounded-md bg-[#2563eb] text-white font-semibold hover:bg-[#1d4ed8]">📊 K线</button>
-                    <button @click="addWatchItem({ code: s.code, name: s.name, industry: s.ind || s.industry || '' })" class="px-2.5 py-1 rounded-md bg-white border border-[#e2e8f0] text-slate-700 hover:bg-slate-50">⭐ 观察</button>
-                    <button @click="openHoldingModal({ code: s.code, name: s.name, industry: s.ind || s.industry || '', cost_price: s.price, shares: 1000 })" class="px-2.5 py-1 rounded-md bg-white border border-[#e2e8f0] text-slate-700 font-semibold hover:bg-slate-50">+ 持仓</button>
+                    <button
+                      @click="!watchCodeSet.has(s.code) && addWatchItem({ code: s.code, name: s.name, industry: s.ind || s.industry || '' })"
+                      :class="['px-2.5 py-1 rounded-md border font-semibold transition', watchCodeSet.has(s.code) ? 'bg-amber-50 border-amber-200 text-amber-700 cursor-default' : 'bg-white border-[#e2e8f0] text-slate-700 hover:bg-slate-50']"
+                    >{{ watchCodeSet.has(s.code) ? '✓ 已观察' : '⭐ 观察' }}</button>
+                    <button
+                      @click="openHoldingModal({ code: s.code, name: s.name, industry: s.ind || s.industry || '', cost_price: s.price, shares: 1000 })"
+                      :class="['px-2.5 py-1 rounded-md border font-semibold transition', holdingCodeSet.has(s.code) ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-white border-[#e2e8f0] text-slate-700 hover:bg-slate-50']"
+                    >{{ holdingCodeSet.has(s.code) ? '✓ 已持仓' : '+ 持仓' }}</button>
                   </td>
                 </tr>
               </tbody>
@@ -680,8 +690,6 @@
                     <span class="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-100 text-slate-500 font-bold">{{ idx + 1 }}</span>
                     <span class="font-bold text-[14px] text-slate-900">{{ s.name }}</span>
                     <span :class="['text-[10px] px-1 rounded font-bold', getBoardTag(s.code).cls]">{{ getBoardTag(s.code).label }}</span>
-                    <span v-if="holdingCodeSet.has(s.code)" class="text-[10px] px-1 rounded bg-blue-100 text-blue-700 font-bold">已持仓</span>
-                    <span v-else-if="watchCodeSet.has(s.code)" class="text-[10px] px-1 rounded bg-amber-100 text-amber-800 font-bold">已观察</span>
                     <span v-if="s.ind || s.industry" class="text-[10px] px-1.5 py-0.5 rounded bg-[#f1f5f9] text-[#475569]">{{ s.ind || s.industry }}</span>
                     <span :class="['text-[10px] px-1.5 py-0.5 rounded-full whitespace-nowrap shrink-0', scoreBadgeClass(s.tech_score)]">{{ s.tech_score }}分</span>
                   </div>
@@ -705,8 +713,14 @@
               </div>
               <div class="pt-1 flex items-center gap-1.5" @click.stop>
                 <button @click="openStockKline({ ...s, industry: s.ind || s.industry }, filteredScreenRows)" class="flex-1 py-1.5 rounded-lg bg-[#2563eb] text-white text-xs font-semibold">📊 K线</button>
-                <button @click="addWatchItem({ code: s.code, name: s.name, industry: s.ind || s.industry || '' })" class="flex-1 py-1.5 rounded-lg bg-white border border-[#e2e8f0] text-slate-700 text-xs">⭐ 观察</button>
-                <button @click="openHoldingModal({ code: s.code, name: s.name, industry: s.ind || s.industry || '', cost_price: s.price, shares: 1000 })" class="flex-1 py-1.5 rounded-lg bg-white border border-[#e2e8f0] text-slate-700 text-xs font-semibold">+ 持仓</button>
+                <button
+                  @click="!watchCodeSet.has(s.code) && addWatchItem({ code: s.code, name: s.name, industry: s.ind || s.industry || '' })"
+                  :class="['flex-1 py-1.5 rounded-lg border text-xs font-semibold', watchCodeSet.has(s.code) ? 'bg-amber-50 border-amber-200 text-amber-700' : 'bg-white border-[#e2e8f0] text-slate-700']"
+                >{{ watchCodeSet.has(s.code) ? '✓ 已观察' : '⭐ 观察' }}</button>
+                <button
+                  @click="openHoldingModal({ code: s.code, name: s.name, industry: s.ind || s.industry || '', cost_price: s.price, shares: 1000 })"
+                  :class="['flex-1 py-1.5 rounded-lg border text-xs font-semibold', holdingCodeSet.has(s.code) ? 'bg-blue-50 border-blue-200 text-blue-700' : 'bg-white border-[#e2e8f0] text-slate-700']"
+                >{{ holdingCodeSet.has(s.code) ? '✓ 已持仓' : '+ 持仓' }}</button>
               </div>
             </div>
           </div>
@@ -816,10 +830,13 @@
           <div>
             <label class="text-slate-500 block mb-1">卖出信号 / 原因</label>
             <select v-model="sellForm.sell_signal" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+              <option value="顶背驰一卖">顶背驰一卖</option>
               <option value="顶背驰止盈">顶背驰止盈</option>
               <option value="峰值回撤止盈">峰值回撤止盈</option>
+              <option value="保本止盈">保本止盈</option>
               <option value="-8%硬止损">-8%硬止损</option>
               <option value="破中枢止损">破中枢止损</option>
+              <option value="日线破位止损">日线破位止损</option>
               <option value="3日未盈换股">3日未盈换股</option>
               <option value="手动止盈">手动止盈</option>
               <option value="手动止损">手动止损</option>
@@ -1273,10 +1290,9 @@ const watchPills = computed(() => {
   const list = watchBaseRows.value;
   return [
     { id: 'high_win' as const, label: '🏆 高胜率精选', count: list.filter((w) => w.sig?.high_win_buy && (w.score || 0) >= 80).length },
-    { id: 'safe_buy' as const, label: '三买/二买全部', count: list.filter((w) => w.sig?.buy_type === '三买' || w.sig?.buy_type === '二买').length },
+    { id: 'safe_buy' as const, label: '三买/强二买', count: list.filter((w) => w.sig?.buy_type === '三买' || w.sig?.buy_type === '二买').length },
     { id: '三买' as const, label: '三买', count: list.filter((w) => w.sig?.buy_type === '三买').length },
-    { id: '二买' as const, label: '二买', count: list.filter((w) => w.sig?.buy_type === '二买').length },
-    { id: '一买' as const, label: '一买·慎用', count: list.filter((w) => w.sig?.buy_type === '一买').length },
+    { id: '二买' as const, label: '强二买', count: list.filter((w) => w.sig?.buy_type === '二买').length },
     { id: 'strong' as const, label: '中枢之上', count: list.filter((w) => w.sig?.zhongshu?.zg && w.price >= w.sig.zhongshu.zg).length },
     { id: 'all' as const, label: '全部', count: list.length },
   ];
@@ -1315,10 +1331,8 @@ const screenFilters = computed(() => {
   const list = screenBaseRows.value;
   return [
     { id: 'highwin' as const, label: '🏆 高胜率精选', count: list.filter((x) => x.high_win_buy && (x.tech_score || 0) >= 80).length },
-    { id: 'buy23' as const, label: '三买/二买全部', count: list.filter((x) => x.buy_type === '三买' || x.buy_type === '二买').length },
-    { id: 'buy3' as const, label: '三买', count: list.filter((x) => x.buy_type === '三买').length },
-    { id: 'buy2' as const, label: '二买', count: list.filter((x) => x.buy_type === '二买').length },
-    { id: 'buy1' as const, label: '一买·慎用', count: list.filter((x) => x.buy_type === '一买').length },
+    { id: 'buy3' as const, label: '纯三买', count: list.filter((x) => x.buy_type === '三买').length },
+    { id: 'buy2' as const, label: '强二买', count: list.filter((x) => x.buy_type === '二买').length },
     { id: 'daily' as const, label: '日线强共振', count: list.filter((x) => String(x.daily_tag || '').includes('强共振')).length },
     { id: 'all' as const, label: '全部命中', count: list.length },
   ];
@@ -1365,6 +1379,8 @@ async function runScreener() {
   }
 }
 
+let warmRetryTimer: ReturnType<typeof setTimeout> | null = null;
+
 async function analyzeCodes(codes: Array<{ code: string; cost_price?: number; industry?: string }>) {
   if (!codes.length) return;
   try {
@@ -1372,6 +1388,12 @@ async function analyzeCodes(codes: Array<{ code: string; cost_price?: number; in
     const map = res?.results || {};
     for (const [code, val] of Object.entries(map)) {
       signalMap[code] = val;
+    }
+    if ((res as any)?.warming) {
+      if (warmRetryTimer) clearTimeout(warmRetryTimer);
+      warmRetryTimer = setTimeout(() => {
+        analyzeCodes(codes);
+      }, 2800);
     }
   } catch {}
 }
@@ -1522,12 +1544,14 @@ const sellForm = reactive({
   sell_signal: '',
 });
 
-function guessSellReason(sellBadge?: string, pnlPct?: number): string {
+function guessSellReason(sellBadge?: string, dailyTag?: string, pnlPct?: number): string {
   const b = String(sellBadge || '');
-  if (b.includes('顶背驰')) return '顶背驰止盈';
+  const d = String(dailyTag || '');
+  if (b.includes('顶背驰') || d.includes('顶背驰')) return '顶背驰一卖';
   if (b.includes('回撤')) return '峰值回撤止盈';
   if (b.includes('硬止损') || (typeof pnlPct === 'number' && pnlPct <= -7.5)) return '-8%硬止损';
   if (b.includes('破') || b.includes('止损')) return '破中枢止损';
+  if (d.includes('破位')) return '日线破位止损';
   return (typeof pnlPct === 'number' && pnlPct < 0) ? '手动止损' : '手动止盈';
 }
 
@@ -1543,7 +1567,7 @@ function openSellModal(h: any) {
     buy_price: h.cost_price || 0,
     sell_price: h.price || h.cost_price || 0,
     shares: h.shares || 0,
-    sell_signal: guessSellReason(h.sig?.sell_badge, h.pnlPct),
+    sell_signal: guessSellReason(h.sig?.sell_badge, h.sig?.daily_tag, h.pnlPct),
   });
   sellClearHolding.value = true;
   showSellModal.value = true;

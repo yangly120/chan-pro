@@ -16,6 +16,7 @@ from .monitor import to_symbol
 
 _stock_list_cache: list[dict[str, Any]] | None = None
 _quotes_cache: dict[str, Any] = {"ts": 0.0, "quotes": {}, "sectors": [], "ind_by_code": {}}
+_quotes_lock = asyncio.Lock()
 _sector_chan_cache: dict[str, dict[str, Any]] = {}
 _screen_jobs: dict[str, dict[str, Any]] = {}
 _latest_results: dict[str, dict[str, Any]] = {}
@@ -41,25 +42,24 @@ def load_stock_list() -> list[dict[str, Any]]:
 
 async def _fetch_kline(client: httpx.AsyncClient, code: str, period: str, count: int) -> list[dict[str, Any]]:
     sym = to_symbol(code)
-    try:
-        if period == "day":
-            url = f"https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?param={sym},day,,,{count},qfq"
+    url = (
+        f"https://proxy.finance.qq.com/ifzqgtimg/appstock/app/newfqkline/get?param={sym},day,,,{count},qfq"
+        if period == "day"
+        else f"https://ifzq.gtimg.cn/appstock/app/kline/mkline?param={sym},{period},,{count}"
+    )
+    raw = []
+    for attempt in range(2):
+        try:
             res = await client.get(url)
-            if not res.is_success:
-                return []
-            j = res.json()
-            root = (j.get("data") or {}).get(sym) or {}
-            raw = root.get("qfqday") or root.get("day") or []
-        else:
-            url = f"https://ifzq.gtimg.cn/appstock/app/kline/mkline?param={sym},{period},,{count}"
-            res = await client.get(url)
-            if not res.is_success:
-                return []
-            j = res.json()
-            root = (j.get("data") or {}).get(sym) or {}
-            raw = root.get(period) or []
-    except Exception:
-        return []
+            if res.is_success:
+                j = res.json()
+                root = (j.get("data") or {}).get(sym) or {}
+                raw = (root.get("qfqday") or root.get("day") or []) if period == "day" else (root.get(period) or [])
+                if raw:
+                    break
+        except Exception:
+            if attempt == 0:
+                await asyncio.sleep(0.15)
 
     bars: list[dict[str, Any]] = []
     for r in raw:
@@ -78,6 +78,15 @@ async def _fetch_all_quotes(client: httpx.AsyncClient, force: bool = False) -> d
     now = time.time()
     if not force and _quotes_cache["quotes"] and now - _quotes_cache["ts"] < 120:
         return _quotes_cache
+    async with _quotes_lock:
+        now = time.time()
+        if not force and _quotes_cache["quotes"] and now - _quotes_cache["ts"] < 120:
+            return _quotes_cache
+        return await _fetch_all_quotes_unlocked(client)
+
+
+async def _fetch_all_quotes_unlocked(client: httpx.AsyncClient) -> dict[str, Any]:
+    now = time.time()
 
     stock_list = load_stock_list()
     ind_by_code = {s["code"]: (s.get("ind") or "") for s in stock_list if s.get("code")}

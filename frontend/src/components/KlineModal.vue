@@ -23,7 +23,7 @@
               <span v-if="analysis?.sell_badge" :class="['text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded', sellBadgeClass(analysis.sell_level)]">{{ analysis.sell_badge }}</span>
               <span v-if="analysis?.buy_type" :class="['text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded', buyTagClass(analysis.buy_type)]">{{ analysis.buy_type }}·{{ analysis.buy_strength || '' }}</span>
               <span v-if="analysis?.high_win_buy" class="text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded bg-[#fef3c7] text-[#b45309] border border-[#f59e0b] font-bold">🏆 高胜率</span>
-              <span v-if="dailyTag" class="text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded bg-[#f0fdf4] text-[#15803d] border border-[#bbf7d0] font-semibold">{{ dailyTag }}</span>
+              <span v-if="dailyTag" :class="['text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded border font-semibold', (dailyTag.includes('顶背驰') || dailyTag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ dailyTag }}</span>
               <span v-if="sectorTag" :class="['text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded', sectorTagClass(sectorTag)]">{{ sectorTag }}</span>
               <span v-for="wt in (analysis?.warn_tags || [])" :key="wt" class="text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">{{ String(wt).startsWith('⚠') ? wt : `⚠️${wt}` }}</span>
               <span v-if="techScore" :title="scoreDetail || ''" :class="['inline-flex items-center justify-center min-w-[30px] sm:min-w-[34px] h-[20px] sm:h-[22px] px-1.5 sm:px-2 rounded-full text-[11px] sm:text-xs whitespace-nowrap cursor-help', scoreBadgeClass(techScore)]">{{ techScore }}</span>
@@ -141,7 +141,7 @@
       >
         <div class="flex items-center justify-between gap-2 flex-wrap">
           <div class="flex items-center gap-1.5 flex-wrap">
-            <span class="font-bold text-amber-700 dark:text-amber-400">📊 V3.1 历史回测</span>
+            <span class="font-bold text-amber-700 dark:text-amber-400">📊 V3.3 历史回测</span>
             <div class="inline-flex rounded-md border border-amber-300/80 dark:border-slate-700 overflow-hidden bg-white dark:bg-slate-800">
               <button
                 v-for="m in btModes"
@@ -163,7 +163,7 @@
           </div>
         </div>
 
-        <div v-if="btLoading" class="text-slate-500 dark:text-slate-400">正在逐根 K 线回放缠论中枢与 V3.1 买卖点（严格无未来函数）...</div>
+        <div v-if="btLoading" class="text-slate-500 dark:text-slate-400">正在逐根 K 线回放缠论中枢与 V3.3 买卖点（严格无未来函数）...</div>
         <div v-else-if="btError" class="text-rose-600 dark:text-rose-400">{{ btError }}</div>
         <div v-else-if="btResult?.summary" class="flex items-center gap-x-3 gap-y-1 flex-wrap num-tabular">
           <span>信号数: <strong>{{ btResult.summary.total }} 笔</strong> (盈{{ btResult.summary.wins }}/亏{{ btResult.summary.losses }})</span>
@@ -191,7 +191,7 @@
             </thead>
             <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
               <tr v-for="(tr, i) in btResult.trades" :key="i">
-                <td class="py-1 px-2 text-slate-400">{{ i + 1 }}</td>
+                <td class="py-1 px-2 text-slate-400">{{ Number(i) + 1 }}</td>
                 <td class="py-1 px-2 whitespace-nowrap">{{ tr.buy_date }} → {{ tr.sell_date }}</td>
                 <td class="py-1 px-2 whitespace-nowrap">{{ tr.buy_price.toFixed(2) }} → {{ tr.sell_price.toFixed(2) }}</td>
                 <td class="py-1 px-2 whitespace-nowrap text-blue-600 dark:text-blue-400">{{ tr.buy_signal }}</td>

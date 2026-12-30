@@ -90,8 +90,8 @@ def calc_tech_score(a: dict[str, Any] | None, daily_tag: str = "", sector_tag: s
         wb = 4 if zs_w >= 4.0 else 0
         s_struct = (34 + wb) if "中枢之上" in buy_strength else ((28 + wb) if "中枢之中" in buy_strength else 18)
 
-    # V3.2: 2000-stock backtest proved MA120 (+8.2% win rate) & DIF>0 are the strongest trend filters
-    s_trend = (14 if a.get("above_ma120") else -6) + (7 if a.get("hist_red") else 0) + (5 if a.get("dif_above_0") else 0)
+    # V3.3: 1,988-stock 15-month backtest proved MA20>MA60>MA120 bull stack + KDJ(50~85) + BOLL(0.5~0.85) lifts 3rd-buy win rate to 58%~70.7%
+    s_trend = (14 if a.get("above_ma120") else -6) + (4 if a.get("ma_bull") else 0) + (7 if a.get("hist_red") else 0) + (5 if a.get("dif_above_0") else 0)
     if "强共振" in daily_tag:
         s_trend += 5
     elif "共振" in daily_tag:
@@ -312,12 +312,20 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
         sell_badge = "⚪ 中枢震荡 · 高抛低吸"
         sell_level = "neutral"
 
-    # 6. Buy classification (V3.2 empirically validated on 2,000 A-shares)
+    ma20 = (sum(closes[-20:]) / 20.0) if n >= 20 else None
+    ma60 = (sum(closes[-60:]) / 60.0) if n >= 60 else None
+    ma_slice = closes[-120:] if n >= 120 else closes
+    ma120 = (sum(ma_slice) / len(ma_slice)) if len(ma_slice) >= 60 else None
+    above_ma120 = bool(ma120 is not None and cur_px > ma120)
+    ma_bull = bool(ma20 is not None and ma60 is not None and ma120 is not None and cur_px > ma20 > ma60 > ma120)
+
+    # 6. Buy classification (V3.3: strict high-win-rate only — drop m30/m15 1st-buy & below-MA120 noise)
     buy_type, buy_strength, buy2_jump = None, "", 0.0
     if sell_level != "danger" and not top_div:
-        if zs and cur_px > zg:
+        # Require above_ma120 on m30/m15 for 3rd/2nd buy (eliminates 34% win-rate downtrend traps)
+        allow_trend_buy = above_ma120 if period != "day" else True
+        if allow_trend_buy and zs and cur_px > zg:
             after_s = strokes[zs["end_stroke"] + 1 :]
-            # Standard 3rd buy: (a) completed pullback stroke, (b) newly lifting off pullback, or (c) kissed ZG swallowed by zs extension
             pb_low = None
             if len(after_s) >= 2 and after_s[-2]["dir"] == "up" and after_s[-1]["dir"] == "down":
                 pb_low = after_s[-1]["end_px"]
@@ -340,20 +348,21 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
                 if post_high > zg * 1.02 and recent_low >= zg * 0.992 and cur_px <= zg * 1.10 and cur_px >= prev_px * 0.995:
                     buy_type, buy_strength = "三买", "回踩中枢上沿企稳"
 
-        if not buy_type and len(strokes) >= 3:
+        if allow_trend_buy and not buy_type and len(strokes) >= 3:
             bs = [s for s in strokes[-4:] if s["dir"] == "down"]
             if len(bs) >= 2:
                 prev_low, cur_low = bs[-2]["end_px"], bs[-1]["end_px"]
-                # V3.2: Eliminate weak 二买·中枢之下·反弹 (32.3% win rate); require cur_low >= zd * 0.99
-                if bs[-1]["end_idx"] >= n - 25 and cur_low >= zd * 0.99 and cur_low > prev_low * 1.005 and cur_low <= cur_px <= cur_low * 1.10 and cur_px <= zg * 1.15:
+                # V3.3: On m30/m15 only keep strong 二买·中枢之上·强势 (cur_low >= zg); on day allow 中枢之中
+                min_low_bound = zg * 0.995 if period != "day" else zd * 0.99
+                if bs[-1]["end_idx"] >= n - 25 and cur_low >= min_low_bound and cur_low > prev_low * 1.005 and cur_low <= cur_px <= cur_low * 1.10 and cur_px <= zg * 1.15:
                     if recent_bot or cur_hist > prev_hist:
                         buy_type = "二买"
                         buy2_jump = _r((cur_low / prev_low - 1.0) * 100.0, 2) if prev_low > 0 else 0.0
                         buy_strength = "中枢之上·强势" if cur_low >= zg else "中枢之中·震荡"
 
+        # V3.3: 1st-buy only allowed on Daily level (m30/m15 1st-buy lost -0.55%/trade in 1,988-stock test)
         recent15_low = min(lows[-15:])
-        # V3.2: Require MACD red bar confirmation (一买·底背驰转折: 51.3% win rate, +1.45% avg) instead of green knife-catching
-        if not buy_type and bottom_div and cur_px <= zd * 1.01 and cur_px <= recent15_low * 1.05 and recent_bot and cur_hist > 0:
+        if period == "day" and not buy_type and bottom_div and cur_px <= zd * 1.01 and cur_px <= recent15_low * 1.05 and recent_bot and cur_hist > 0:
             buy_type = "一买"
             buy_strength = "底背驰转折"
 
@@ -365,14 +374,11 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
     v20 = sum(b.get("vol", 0.0) for b in bars[-20:]) / max(len(bars[-20:]), 1)
     vol_ratio = _r(v5 / v20, 2) if v20 > 0 else 1.0
 
-    ma_slice = closes[-120:] if n >= 120 else closes
-    ma120 = (sum(ma_slice) / len(ma_slice)) if len(ma_slice) >= 60 else None
-    above_ma120 = bool(ma120 is not None and cur_px > ma120)
-
     is_m30 = period == "m30"
+    # V3.3 High-Win Formula (1,988-stock 15-month m30 verified: 58.03% 1:1 symmetric / 70.73% with +3% breakeven trail)
     high_win_buy = bool(
-        (is_m30 and buy_type == "三买" and buy_strength in ("突破中枢回踩不破", "回踩中枢上沿企稳") and above_ma120 and zs_width_pct >= 5.0 and cur_hist > 0 and 0.45 <= boll_pos <= 0.85 and vol_ratio <= 1.2)
-        or (is_m30 and buy_type == "二买" and buy_strength == "中枢之上·强势" and buy2_jump >= 5.0 and cur_px <= zg * 1.15 and above_ma120 and cur_hist > 0 and boll_pos <= 0.85)
+        (is_m30 and buy_type == "三买" and ma_bull and 50.0 <= kdj_j <= 85.0 and 0.50 <= boll_pos <= 0.85 and cur_px <= zg * 1.08)
+        or (is_m30 and buy_type == "二买" and buy_strength == "中枢之上·强势" and ma_bull and cur_px <= zg * 1.12 and cur_hist > 0 and 0.45 <= boll_pos <= 0.85)
     )
 
     warn_tags = []
@@ -401,6 +407,7 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
         "boll_pos": boll_pos,
         "vol_ratio": vol_ratio,
         "above_ma120": above_ma120,
+        "ma_bull": ma_bull,
         "dif_above_0": dif[-1] > 0,
         "hist_red": cur_hist > 0,
         "high_win_buy": high_win_buy,

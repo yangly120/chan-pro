@@ -6,6 +6,7 @@ from typing import Any
 
 import httpx
 
+from .chan_core import analyze_chan_full, calc_tech_score as calc_v32_score
 from .db import get_alert_config, get_db, prune_alert_logs, rows_to_dicts
 from .notify import send_push_notification
 
@@ -512,30 +513,33 @@ async def run_intraday_monitor(force: bool = False) -> dict[str, Any]:
         q = quotes.get(t["code"])
         price = q["price"] if q else (bars[-1]["close"] if bars else 0.0)
         name = (q["name"] if q else t["name"]) or t["code"]
-        sig = analyze_chan_v31(bars, period, t["cost_price"] if t["is_holding"] else 0.0)
+        sig = analyze_chan_full(bars, period, t["cost_price"] if t["is_holding"] else 0.0, include_chart=False)
         if not sig:
             continue
+        sc_obj = calc_v32_score(sig, "", "")
+        score_val = sc_obj["score"] or 0
 
         if t["is_holding"] and cfg.get("alert_sell", True):
-            sell_msg = sig["sell_alert"] if sig["sell_level"] == "danger" else None
+            sell_msg = sig["sell_badge"] if sig["sell_level"] == "danger" else None
             st = "HOLD_SELL"
             if not sell_msg and d_bars:
-                d_sig = analyze_chan_v31(d_bars, "day", t["cost_price"])
-                if d_sig and d_sig["sell_level"] == "danger" and "顶背驰" in str(d_sig.get("sell_alert") or ""):
-                    sell_msg = f"🔴 日线顶背驰一卖 · 建议离场"
+                d_sig = analyze_chan_full(d_bars, "day", t["cost_price"], include_chart=False)
+                if d_sig and d_sig["sell_level"] == "danger" and "顶背驰" in str(d_sig.get("sell_badge") or ""):
+                    sell_msg = "🔴 日线顶背驰一卖 · 建议离场"
                     st = "HOLD_DAY_SELL"
             if sell_msg:
                 if force or not _is_in_cooldown(t["code"], st, cooldown_min):
+                    zs = sig["zhongshu"]
                     push_lines.append(
-                        f"- **【持仓预警】{name} ({t['code']})** 现价 `{price:.2f}` · {sell_msg}（中枢 {sig['zd']}~{sig['zg']} / 防守 {sig['stop_loss']}）"
+                        f"- **【持仓预警】{name} ({t['code']})** 现价 `{price:.2f}` · {sell_msg}（中枢 {zs['zd']}~{zs['zg']} / 防守 {sig['stop_loss_px']}）"
                     )
-                    pending_logs.append({"code": t["code"], "name": name, "signal_type": st, "signal_text": sell_msg, "score": sig["score"], "price": price})
-        elif (not t["is_holding"]) and cfg.get("alert_highwin", True) and sig["buy_type"] and sig["high_win"] and sig["score"] >= min_score:
+                    pending_logs.append({"code": t["code"], "name": name, "signal_type": st, "signal_text": sell_msg, "score": score_val, "price": price})
+        elif (not t["is_holding"]) and cfg.get("alert_highwin", True) and sig["buy_type"] and sig["high_win_buy"] and score_val >= min_score:
             st = f"WATCH_{sig['buy_type']}"
-            msg = f"🏆 {sig['buy_type']}·{sig['buy_strength']} ({sig['score']}分)"
+            msg = f"🏆 {sig['buy_type']}·{sig['buy_strength']} ({score_val}分)"
             if force or not _is_in_cooldown(t["code"], st, cooldown_min):
                 push_lines.append(f"- **【高胜率买点】{name} ({t['code']})** 现价 `{price:.2f}` · {msg}")
-                pending_logs.append({"code": t["code"], "name": name, "signal_type": st, "signal_text": msg, "score": sig["score"], "price": price})
+                pending_logs.append({"code": t["code"], "name": name, "signal_type": st, "signal_text": msg, "score": score_val, "price": price})
 
     if push_lines:
         title = f"缠论盘中盯盘预警 ({len(push_lines)}条)"

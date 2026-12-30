@@ -8,13 +8,15 @@ import httpx
 
 from .chan_core import analyze_chan_full, calc_tech_score
 from .monitor import to_symbol
-from .screener import _build_sector_kline, _fetch_all_quotes, load_stock_list
+from .screener import _build_sector_kline, _fetch_all_quotes, _sector_chan_cache, load_stock_list
 
 _client: httpx.AsyncClient | None = None
 _quote_cache: dict[str, tuple[float, str]] = {}
 _kline_cache: dict[str, tuple[float, list[dict[str, Any]]]] = {}
 _breadth_cache: dict[str, Any] = {"ts": 0.0, "up_pct": 50.0, "up": 0, "total": 0}
 _sector_tag_cache: dict[str, tuple[float, str]] = {}
+_sector_warming: set[str] = set()
+_overview_cache: dict[str, tuple[float, dict[str, Any]]] = {}
 
 MARKET_INDICES = [
     {"symbol": "sh000001", "name": "上证指数"},
@@ -163,34 +165,56 @@ def search_stocks_local(query: str, limit: int = 10) -> list[dict[str, Any]]:
     return (exact + prefix + contains)[:limit]
 
 
-async def get_sector_tag_for_industry(industry: str, period: str) -> str:
+async def _compute_sector_tag(industry: str, period: str) -> str:
+    cache_key = f"{industry}:{period}"
+    try:
+        client = get_http_client()
+        sec_data = await _fetch_all_quotes(client, force=False)
+        bars = await _build_sector_kline(client, industry, sec_data["quotes"], sec_data["ind_by_code"], period, member_limit=3)
+        sa = analyze_chan_full(bars, period, 0.0, include_chart=False)
+        tag = ""
+        if sa:
+            if sa["top_div"]:
+                tag = "板块顶背驰"
+            elif sa["sell_level"] == "danger":
+                tag = "板块破位"
+            elif sa["buy_type"] in ("三买", "二买"):
+                tag = f"板块{sa['buy_type']}"
+            elif sa["price"] > sa["zhongshu"]["zg"]:
+                tag = "板块中枢之上"
+        _sector_tag_cache[cache_key] = (time.time(), tag)
+        return tag
+    finally:
+        _sector_warming.discard(cache_key)
+
+
+async def get_sector_tag_for_industry(industry: str, period: str, non_blocking: bool = False) -> str:
     if not industry:
         return ""
-    cache_key = f"{industry}:{period}"
     now = time.time()
+    # Reuse screener's computed sector tags directly if fresh (<5 min) for 0ms 1:1 consistency
+    sc_cached = _sector_chan_cache.get(period)
+    if sc_cached and now - sc_cached.get("ts", 0) < 300.0:
+        tags = sc_cached.get("tags") or {}
+        if industry in tags:
+            return tags[industry]
+    cache_key = f"{industry}:{period}"
     hit = _sector_tag_cache.get(cache_key)
     if hit and now - hit[0] < 300.0:
         return hit[1]
-
-    client = get_http_client()
-    sec_data = await _fetch_all_quotes(client, force=False)
-    bars = await _build_sector_kline(client, industry, sec_data["quotes"], sec_data["ind_by_code"], period, member_limit=4)
-    sa = analyze_chan_full(bars, period, 0.0, include_chart=False)
-    tag = ""
-    if sa:
-        if sa["top_div"]:
-            tag = "板块顶背驰"
-        elif sa["sell_level"] == "danger":
-            tag = "板块破位"
-        elif sa["buy_type"] in ("三买", "二买"):
-            tag = f"板块{sa['buy_type']}"
-        elif sa["price"] > sa["zhongshu"]["zg"]:
-            tag = "板块中枢之上"
-    _sector_tag_cache[cache_key] = (now, tag)
-    return tag
+    if non_blocking:
+        if cache_key not in _sector_warming:
+            _sector_warming.add(cache_key)
+            asyncio.create_task(_compute_sector_tag(industry, period))
+        return hit[1] if hit else ""
+    return await _compute_sector_tag(industry, period)
 
 
 async def get_market_overview(period: str = "m30") -> dict[str, Any]:
+    now = time.time()
+    ov_hit = _overview_cache.get(period)
+    if ov_hit and now - ov_hit[0] < 4.0:
+        return ov_hit[1]
     syms = [ix["symbol"] for ix in MARKET_INDICES]
     q_map = await fetch_quotes_dict(syms, is_raw_symbol=True)
 
@@ -238,9 +262,20 @@ async def get_market_overview(period: str = "m30") -> dict[str, Any]:
         _breadth_cache.update({"ts": now, "up_pct": up_pct, "up": up, "total": tot})
         return up_pct
 
-    idx_results, up_pct = await asyncio.gather(
+    async def _get_sh_bull() -> bool:
+        d_bars = await fetch_kline_bars("sh000001", "day", 70, is_raw_symbol=True)
+        if len(d_bars) < 60:
+            return False
+        cs = [b["close"] for b in d_bars]
+        ma5 = sum(cs[-5:]) / 5.0
+        ma20 = sum(cs[-20:]) / 20.0
+        ma60 = sum(cs[-60:]) / 60.0
+        return bool(cs[-1] > ma5 and ma5 > ma20 and cs[-1] > ma60)
+
+    idx_results, up_pct, sh_bull = await asyncio.gather(
         asyncio.gather(*(_diag_index(ix) for ix in MARKET_INDICES)),
         _get_breadth(),
+        _get_sh_bull(),
     )
 
     sh = next((x for x in idx_results if x["symbol"] == "sh000001"), None)
@@ -249,16 +284,20 @@ async def get_market_overview(period: str = "m30") -> dict[str, Any]:
     broad_rally = up_pct >= 60.0
 
     if both_below and not broad_rally:
-        thermo = {"level": "red", "text": f"🔴 红灯休战预警：全市场上涨占比 {up_pct:.1f}%，上证与科创50双破中枢下沿，建议空仓观望"}
+        thermo = {"level": "red", "text": f"🔴 红灯休战预警：上涨占比 {up_pct:.1f}%，上证与科创50双破中枢下沿（非多头窗口），建议空仓观望"}
     elif both_below and broad_rally:
-        thermo = {"level": "yellow", "text": f"🟡 黄灯普涨修复：全市场上涨占比 {up_pct:.1f}%，双指数仍在下沿之下，超跌普反慎追，控仓≤2成"}
+        thermo = {"level": "yellow", "text": f"🟡 黄灯普涨修复：上涨占比 {up_pct:.1f}%，双指数仍在下沿之下，超跌普反慎追，控仓≤2成"}
+    elif sh_bull and up_pct >= 45.0 and sh and sh.get("zd") and sh["price"] >= sh["zd"]:
+        thermo = {"level": "green", "text": f"🟢 绿灯多头窗口（上证MA5>20>60多头排列）：上涨占比 {up_pct:.1f}%，可按 🏆 V3.3 高胜率精选积极开仓"}
     elif up_pct >= 50.0 and sh and sh.get("zd") and sh["price"] >= sh["zd"]:
-        thermo = {"level": "green", "text": f"🟢 绿灯积极做多：全市场上涨占比 {up_pct:.1f}%，指数结构健康，可按 🏆 高胜率信号正常开仓"}
+        thermo = {"level": "yellow", "text": f"🟡 黄灯偏暖（上证暂非标准多头排列）：上涨占比 {up_pct:.1f}%，轻仓精选 🏆 高胜率三买"}
     else:
-        thermo = {"level": "yellow", "text": f"🟡 黄灯震荡精选：全市场上涨占比 {up_pct:.1f}%，控制仓位，只看高分 🏆 高胜率标的"}
+        thermo = {"level": "yellow", "text": f"🟡 黄灯震荡（上证非多头窗口）：上涨占比 {up_pct:.1f}%，严格控仓，慎开新仓"}
 
     updated = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%H:%M:%S")
-    return {"indices": list(idx_results), "thermo": thermo, "updated_at": updated}
+    res_ov = {"indices": list(idx_results), "thermo": thermo, "updated_at": updated}
+    _overview_cache[period] = (time.time(), res_ov)
+    return res_ov
 
 
 async def analyze_stocks_batch(items: list[dict[str, Any]], period: str = "m30") -> dict[str, Any]:
@@ -269,8 +308,9 @@ async def analyze_stocks_batch(items: list[dict[str, Any]], period: str = "m30")
     ind_map = {s["code"]: (s.get("ind") or "") for s in stock_list if s.get("code")}
 
     quotes = await fetch_quotes_dict(codes, is_raw_symbol=False)
-    sem = asyncio.Semaphore(10)
+    sem = asyncio.Semaphore(16)
     results: dict[str, Any] = {}
+    any_warming = [False]
 
     async def _one(it: dict[str, Any]) -> None:
         code = str(it.get("code") or "").strip()
@@ -281,7 +321,15 @@ async def analyze_stocks_batch(items: list[dict[str, Any]], period: str = "m30")
         q = quotes.get(code) or {}
 
         async with sem:
-            bars = await fetch_kline_bars(code, period, 240, is_raw_symbol=False)
+            if period != "day":
+                bars, d_bars = await asyncio.gather(
+                    fetch_kline_bars(code, period, 240, is_raw_symbol=False),
+                    fetch_kline_bars(code, "day", 180, is_raw_symbol=False),
+                )
+            else:
+                bars = await fetch_kline_bars(code, period, 240, is_raw_symbol=False)
+                d_bars = []
+
             a = analyze_chan_full(bars, period, cost_price, include_chart=False)
             if not a:
                 results[code] = {
@@ -296,8 +344,7 @@ async def analyze_stocks_batch(items: list[dict[str, Any]], period: str = "m30")
                 return
 
             daily_tag = ""
-            if period != "day":
-                d_bars = await fetch_kline_bars(code, "day", 180, is_raw_symbol=False)
+            if period != "day" and d_bars:
                 da = analyze_chan_full(d_bars, "day", cost_price, include_chart=False)
                 if da:
                     if da["sell_level"] == "danger" and "顶背驰" in str(da.get("sell_badge") or ""):
@@ -315,7 +362,11 @@ async def analyze_stocks_batch(items: list[dict[str, Any]], period: str = "m30")
                 if daily_tag:
                     a["daily_tag"] = daily_tag
 
-            sec_tag = await get_sector_tag_for_industry(ind, period) if ind else ""
+            # Non-blocking on cold cache so homepage renders in <1s; return warming=True so UI auto-refreshes once ready
+            sec_key = f"{ind}:{period}"
+            if ind and sec_key not in _sector_tag_cache:
+                any_warming[0] = True
+            sec_tag = await get_sector_tag_for_industry(ind, period, non_blocking=True) if ind else ""
             if sec_tag:
                 a["sector_chan_tag"] = sec_tag
 
@@ -331,7 +382,7 @@ async def analyze_stocks_batch(items: list[dict[str, Any]], period: str = "m30")
             }
 
     await asyncio.gather(*(_one(it) for it in items))
-    return {"results": results}
+    return {"results": results, "warming": any_warming[0]}
 
 
 async def get_kline_detail(code: str, period: str = "m30", cost_price: float = 0.0, is_index: bool = False) -> dict[str, Any]:
@@ -360,18 +411,26 @@ async def get_kline_detail(code: str, period: str = "m30", cost_price: float = 0
         rec = next((s for s in stock_list if s.get("code") == code), None)
         ind = str(rec.get("ind") or "") if rec else ""
         if period != "day":
-            d_task = fetch_kline_bars(code, "day", 180, is_raw_symbol=False) if a.get("buy_type") else asyncio.sleep(0, result=[])
+            d_task = fetch_kline_bars(code, "day", 180, is_raw_symbol=False)
             s_task = get_sector_tag_for_industry(ind, period) if ind else asyncio.sleep(0, result="")
             d_bars, sector_tag = await asyncio.gather(d_task, s_task)
-            if a.get("buy_type") and d_bars:
-                da = analyze_chan_full(d_bars, "day", 0.0, include_chart=False)
-                if da and da["sell_level"] != "danger" and not da["top_div"]:
-                    if a["buy_type"] in ("三买", "二买"):
-                        if da["price"] >= da["zhongshu"]["zd"]:
-                            daily_tag = "日线中枢之上·强共振" if da["price"] > da["zhongshu"]["zg"] else "日线中枢内·稳健共振"
-                    else:
-                        daily_tag = "日线同步底背驰" if da["bottom_div"] else "日线未破位"
-                a["daily_tag"] = daily_tag
+            if d_bars:
+                da = analyze_chan_full(d_bars, "day", cost_price, include_chart=False)
+                if da:
+                    if da["sell_level"] == "danger" and "顶背驰" in str(da.get("sell_badge") or ""):
+                        daily_tag = "日线顶背驰一卖"
+                    elif da["sell_level"] == "danger":
+                        daily_tag = "日线破位"
+                    elif da["top_div"]:
+                        daily_tag = "日线顶背驰"
+                    elif a.get("buy_type"):
+                        if a["buy_type"] in ("三买", "二买"):
+                            if da["price"] >= da["zhongshu"]["zd"]:
+                                daily_tag = "日线中枢之上·强共振" if da["price"] > da["zhongshu"]["zg"] else "日线中枢内·稳健共振"
+                        else:
+                            daily_tag = "日线同步底背驰" if da["bottom_div"] else "日线未破位"
+                if daily_tag:
+                    a["daily_tag"] = daily_tag
             if sector_tag:
                 a["sector_chan_tag"] = sector_tag
 
