@@ -15,11 +15,13 @@ from fastapi.staticfiles import StaticFiles
 from .ai import list_available_models, run_ai_analysis, save_ai_config
 from .auth import (
     LOCK_HTML,
+    MAX_LOGIN_FAILS,
     check_rate_limit,
     clear_login_fail,
     cookie_kwargs,
     is_authenticated,
     record_login_fail,
+    should_send_security_alert,
     verify_password,
 )
 from .config import DEFAULT_ALERT_CONFIG, FRONTEND_DIST_DIR
@@ -70,11 +72,23 @@ async def lifespan(_app: FastAPI):
 app = FastAPI(title="缠论看板 Pro (FastAPI)", docs_url=None, redoc_url=None, lifespan=lifespan)
 
 
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
+
+
 def _client_ip(request: Request) -> str:
-    xff = request.headers.get("x-forwarded-for")
-    if xff:
-        return xff.split(",")[0].strip()
-    return request.client.host if request.client else "127.0.0.1"
+    peer = request.client.host if request.client else "127.0.0.1"
+    # Only trust X-Forwarded-For when behind a local reverse proxy (e.g. Nginx on 127.0.0.1)
+    if peer in ("127.0.0.1", "::1"):
+        xff = request.headers.get("x-forwarded-for")
+        if xff:
+            return xff.split(",")[0].strip()
+    return peer
 
 
 def _unauth_json() -> JSONResponse:
@@ -90,7 +104,11 @@ async def health():
 async def api_login(request: Request):
     ip = _client_ip(request)
     if check_rate_limit(ip):
-        return JSONResponse({"ok": False, "error": "尝试次数过多，请 15 分钟后再试"}, status_code=429)
+        return JSONResponse(
+            {"ok": False, "error": "尝试次数过多，请 15 分钟后再试"},
+            status_code=429,
+            headers={"Cache-Control": "no-store"},
+        )
     try:
         body = await request.json()
     except Exception:
@@ -98,9 +116,25 @@ async def api_login(request: Request):
     pwd = str((body or {}).get("password") or "")
     if not verify_password(pwd):
         fails = record_login_fail(ip)
-        return JSONResponse({"ok": False, "error": f"访问口令错误（剩余 {max(0, 10 - fails)} 次）"}, status_code=401)
+        await asyncio.sleep(1.0)
+        if should_send_security_alert(ip, fails):
+            cfg = get_alert_config()
+            now_str = datetime.now(timezone(timedelta(hours=8))).strftime("%Y-%m-%d %H:%M:%S")
+            title = f"⚠️ 缠论看板安全告警：来源 IP {ip} 连续输错口令 {fails} 次"
+            body_txt = (
+                f"时间：{now_str}\n"
+                f"来源 IP：{ip}\n"
+                f"连续失败：{fails}/{MAX_LOGIN_FAILS} 次\n"
+                f"状态：{'已触发 15 分钟锁定' if fails >= MAX_LOGIN_FAILS else '持续拦截中（每次强制延时 1 秒）'}"
+            )
+            asyncio.create_task(send_push_notification(cfg, title, body_txt))
+        return JSONResponse(
+            {"ok": False, "error": f"访问口令错误（剩余 {max(0, MAX_LOGIN_FAILS - fails)} 次）"},
+            status_code=401,
+            headers={"Cache-Control": "no-store"},
+        )
     clear_login_fail(ip)
-    resp = JSONResponse({"ok": True})
+    resp = JSONResponse({"ok": True}, headers={"Cache-Control": "no-store"})
     resp.set_cookie(**cookie_kwargs(clear=False))
     return resp
 

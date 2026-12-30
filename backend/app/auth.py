@@ -9,9 +9,12 @@ from .config import APP_PASSWORD, SECURE_COOKIE, SESSION_SECRET
 COOKIE_NAME = "chan_sess"
 SESSION_MAX_AGE = 30 * 24 * 3600
 MAX_LOGIN_FAILS = 10
+MAX_GLOBAL_FAILS = 30
 RATE_WINDOW_SEC = 900
 
 _fail_tracker: dict[str, list[float]] = defaultdict(list)
+_global_fails: list[float] = []
+_alert_sent_at: dict[str, float] = {}
 
 
 def verify_password(input_pwd: str) -> bool:
@@ -46,7 +49,8 @@ def check_rate_limit(ip: str) -> bool:
     now = time.time()
     recent = [ts for ts in _fail_tracker.get(ip, []) if now - ts < RATE_WINDOW_SEC]
     _fail_tracker[ip] = recent
-    return len(recent) >= MAX_LOGIN_FAILS
+    _global_fails[:] = [ts for ts in _global_fails if now - ts < RATE_WINDOW_SEC]
+    return len(recent) >= MAX_LOGIN_FAILS or len(_global_fails) >= MAX_GLOBAL_FAILS
 
 
 def record_login_fail(ip: str) -> int:
@@ -54,7 +58,20 @@ def record_login_fail(ip: str) -> int:
     recent = [ts for ts in _fail_tracker.get(ip, []) if now - ts < RATE_WINDOW_SEC]
     recent.append(now)
     _fail_tracker[ip] = recent
+    _global_fails[:] = [ts for ts in _global_fails if now - ts < RATE_WINDOW_SEC]
+    _global_fails.append(now)
     return len(recent)
+
+
+def should_send_security_alert(ip: str, fails: int) -> bool:
+    if fails not in (5, MAX_LOGIN_FAILS):
+        return False
+    now = time.time()
+    key = f"{ip}:{fails}"
+    if now - _alert_sent_at.get(key, 0.0) < RATE_WINDOW_SEC:
+        return False
+    _alert_sent_at[key] = now
+    return True
 
 
 def clear_login_fail(ip: str) -> None:
