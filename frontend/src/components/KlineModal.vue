@@ -346,6 +346,22 @@ function disposeChart() {
   }
 }
 
+function handleChartWheel(e: WheelEvent) {
+  if (!chartInst || !props.visible) return;
+  e.preventDefault();
+  const opt: any = chartInst.getOption();
+  const dz = opt?.dataZoom?.[0];
+  const curStart = typeof dz?.start === 'number' ? dz.start : 68;
+  const curEnd = typeof dz?.end === 'number' ? dz.end : 100;
+  const span = Math.max(4, curEnd - curStart);
+  const factor = e.deltaY > 0 ? 1.2 : 0.82;
+  const nextSpan = Math.max(4, Math.min(100, span * factor));
+  // Anchor the right edge (latest bar stays pinned, only left edge expands/contracts like Futu/Tongdaxin)
+  const nextEnd = curEnd >= 99 ? 100 : curEnd;
+  const nextStart = Math.max(0, nextEnd - nextSpan);
+  chartInst.dispatchAction({ type: 'dataZoom', start: nextStart, end: nextEnd });
+}
+
 function handleResize() {
   if (chartInst) chartInst.resize();
 }
@@ -609,7 +625,7 @@ async function loadAndRender(_skipBtReset = false, customZoom?: { start: number;
         { left: gLeft, right: gRight, top: '74.5%', height: '14.5%', show: true, borderColor: borderCol, borderWidth: 1, backgroundColor: bgSub },
       ],
       dataZoom: [
-        { type: 'inside', xAxisIndex: [0, 1, 2], start: zoomStart, end: zoomEnd },
+        { type: 'inside', xAxisIndex: [0, 1, 2], start: zoomStart, end: zoomEnd, zoomOnMouseWheel: false },
         { type: 'slider', xAxisIndex: [0, 1, 2], top: '93%', height: 22, start: zoomStart, end: zoomEnd, borderColor: borderCol, backgroundColor: bgSub, fillerColor: isDarkMode ? 'rgba(59,130,246,0.22)' : 'rgba(37,99,235,0.12)', textStyle: { color: labelCol, fontSize: 11 } },
       ],
       xAxis: [
@@ -764,12 +780,14 @@ watch(
         window.addEventListener('resize', handleResize);
         window.addEventListener('keydown', handleKeydown);
         window.addEventListener('popstate', handlePopstate);
+        nextTick(() => chartEl.value?.addEventListener('wheel', handleChartWheel, { passive: false }));
       }
     } else {
       document.documentElement.style.overflow = '';
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', handleKeydown);
       window.removeEventListener('popstate', handlePopstate);
+      chartEl.value?.removeEventListener('wheel', handleChartWheel);
       disposeChart();
     }
   }
@@ -780,6 +798,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize);
   window.removeEventListener('keydown', handleKeydown);
   window.removeEventListener('popstate', handlePopstate);
+  chartEl.value?.removeEventListener('wheel', handleChartWheel);
   disposeChart();
 });
 </script>
