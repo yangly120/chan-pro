@@ -659,41 +659,70 @@
                 <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100">📈 V3.5 高分选股·实盘样本外自动追踪（每日 15:08 自动快照）</h3>
                 <p class="text-[11px] text-slate-400">零成本验证高分标的在未来真实行情里的涨跌表现</p>
               </div>
-              <div class="flex items-center gap-2 text-xs num-tabular">
-                <span class="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-bold">
+              <div class="flex flex-wrap items-center gap-1.5 text-[11px] sm:text-xs num-tabular">
+                <span class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-bold whitespace-nowrap">
                   ≥85分({{ snapSummary.top_85.n }}只)：胜率 {{ snapSummary.top_85.win_rate }}% · 均 {{ fmtPct(snapSummary.top_85.avg_pnl) }}
                 </span>
-                <span class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-bold">
+                <span class="px-2 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-bold whitespace-nowrap">
                   ≥80分({{ snapSummary.all_80.n }}只)：胜率 {{ snapSummary.all_80.win_rate }}% · 均 {{ fmtPct(snapSummary.all_80.avg_pnl) }}
                 </span>
               </div>
             </div>
             <div v-if="snapLoading" class="text-xs text-slate-400 py-4 text-center">正在拉取快照标的实时行情...</div>
             <div v-else-if="!snapItems.length" class="text-xs text-slate-400 py-4 text-center">暂无历史快照，点上方「📸 存快照」立即记录今天的高分选股（工作日 15:08 也会自动存）。</div>
-            <div v-else class="max-h-60 overflow-y-auto border border-slate-100 dark:border-slate-800 rounded-lg">
-              <table class="w-full text-left border-collapse text-xs num-tabular">
-                <thead class="sticky top-0 bg-slate-50 dark:bg-slate-800 text-slate-500">
-                  <tr>
-                    <th class="py-1.5 px-2.5">快照日期</th>
-                    <th class="py-1.5 px-2.5">股票</th>
-                    <th class="py-1.5 px-2.5">买点 / 评分</th>
-                    <th class="py-1.5 px-2.5 text-right">入池价</th>
-                    <th class="py-1.5 px-2.5 text-right">现价</th>
-                    <th class="py-1.5 px-2.5 text-right">追踪涨跌</th>
-                  </tr>
-                </thead>
-                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
-                  <tr v-for="it in snapItems" :key="`${it.snap_date}_${it.code}`" @click="openStockKline({ code: it.code, name: it.name, industry: it.industry })" class="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer">
-                    <td class="py-1.5 px-2.5 text-slate-500">{{ it.snap_date }}</td>
-                    <td class="py-1.5 px-2.5 font-bold text-slate-800 dark:text-slate-100">{{ it.name }} <span class="font-normal text-slate-400">{{ it.code }}</span></td>
-                    <td class="py-1.5 px-2.5"><span class="text-blue-600 font-semibold">{{ it.buy_type }}</span> · <span class="font-bold">{{ it.score }}分</span></td>
-                    <td class="py-1.5 px-2.5 text-right">{{ Number(it.entry_price).toFixed(2) }}</td>
-                    <td class="py-1.5 px-2.5 text-right">{{ it.cur_price ? Number(it.cur_price).toFixed(2) : '--' }}</td>
-                    <td class="py-1.5 px-2.5 text-right font-bold" :class="it.pnl_pct >= 0 ? 'text-up' : 'text-down'">{{ fmtPct(it.pnl_pct) }}</td>
-                  </tr>
-                </tbody>
-              </table>
-            </div>
+            <template v-else>
+              <!-- Desktop Table -->
+              <div class="hidden sm:block max-h-60 overflow-y-auto border border-slate-100 dark:border-slate-800 rounded-lg">
+                <table class="w-full text-left border-collapse text-xs num-tabular">
+                  <thead class="sticky top-0 bg-slate-50 dark:bg-slate-800 text-slate-500 whitespace-nowrap">
+                    <tr>
+                      <th class="py-1.5 px-2.5">快照日期</th>
+                      <th class="py-1.5 px-2.5">股票</th>
+                      <th class="py-1.5 px-2.5">买点 / 评分</th>
+                      <th class="py-1.5 px-2.5 text-right">入池价</th>
+                      <th class="py-1.5 px-2.5 text-right">现价</th>
+                      <th class="py-1.5 px-2.5 text-right">追踪涨跌</th>
+                    </tr>
+                  </thead>
+                  <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                    <tr v-for="it in snapItems" :key="`${it.snap_date}_${it.code}`" @click="openStockKline({ code: it.code, name: it.name, industry: it.industry })" class="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer whitespace-nowrap">
+                      <td class="py-1.5 px-2.5 text-slate-500">{{ it.snap_date }}</td>
+                      <td class="py-1.5 px-2.5 font-bold text-slate-800 dark:text-slate-100">{{ it.name }} <span class="font-normal text-slate-400">{{ it.code }}</span></td>
+                      <td class="py-1.5 px-2.5"><span class="text-blue-600 font-semibold">{{ it.buy_type }}</span> · <span class="font-bold">{{ it.score }}分</span></td>
+                      <td class="py-1.5 px-2.5 text-right">{{ Number(it.entry_price).toFixed(2) }}</td>
+                      <td class="py-1.5 px-2.5 text-right">{{ it.cur_price ? Number(it.cur_price).toFixed(2) : '--' }}</td>
+                      <td class="py-1.5 px-2.5 text-right font-bold" :class="it.pnl_pct >= 0 ? 'text-up' : 'text-down'">{{ fmtPct(it.pnl_pct) }}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+              <!-- Mobile Cards -->
+              <div class="sm:hidden max-h-72 overflow-y-auto border border-slate-100 dark:border-slate-800 rounded-xl divide-y divide-slate-100 dark:divide-slate-800">
+                <div
+                  v-for="it in snapItems"
+                  :key="`m_${it.snap_date}_${it.code}`"
+                  @click="openStockKline({ code: it.code, name: it.name, industry: it.industry })"
+                  class="px-3 py-2.5 active:bg-slate-50 dark:active:bg-slate-800/60 cursor-pointer space-y-1.5"
+                >
+                  <div class="flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 min-w-0">
+                      <span class="font-bold text-[13px] text-slate-900 dark:text-slate-100 truncate">{{ it.name }}</span>
+                      <span class="text-[11px] text-slate-400 num-tabular shrink-0">{{ it.code }}</span>
+                      <span class="text-[10px] font-bold px-1.5 py-0.5 rounded bg-blue-50 dark:bg-blue-950/50 text-blue-700 dark:text-blue-300 border border-blue-200/80 dark:border-blue-800 whitespace-nowrap shrink-0">
+                        {{ it.buy_type }} · {{ it.score }}分
+                      </span>
+                    </div>
+                    <span class="text-[14px] font-extrabold num-tabular shrink-0" :class="it.pnl_pct >= 0 ? 'text-up' : 'text-down'">
+                      {{ fmtPct(it.pnl_pct) }}
+                    </span>
+                  </div>
+                  <div class="flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400 num-tabular">
+                    <span>入池 <b class="text-slate-700 dark:text-slate-200">{{ Number(it.entry_price).toFixed(2) }}</b> → 现价 <b class="text-slate-700 dark:text-slate-200">{{ it.cur_price ? Number(it.cur_price).toFixed(2) : '--' }}</b></span>
+                    <span class="text-slate-400">{{ it.snap_date }}</span>
+                  </div>
+                </div>
+              </div>
+            </template>
           </div>
 
           <!-- Visual Progress Bar (Matches chan-chrome-ext #screenProgress) -->
