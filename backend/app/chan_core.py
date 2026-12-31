@@ -327,12 +327,21 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
             while j < len(strokes) and strokes[j]["low"] <= zg0 and strokes[j]["high"] >= zd0:
                 end_k = j
                 j += 1
+            # If the final stroke breaks cleanly out of [zd0, zg0] without returning,
+            # it is the leaving segment (离开段) rather than part of the Zhongshu box.
+            box_end_k = end_k
+            if box_end_k > zi + 2:
+                last_st = strokes[box_end_k]
+                if (last_st["dir"] == "up" and last_st["end_px"] > zg0 * 1.015) or (
+                    last_st["dir"] == "down" and last_st["end_px"] < zd0 * 0.985
+                ):
+                    box_end_k -= 1
             zones.append(
                 {
                     "start_stroke": zi,
                     "end_stroke": end_k,
                     "start_idx": strokes[zi]["start_idx"],
-                    "end_idx": strokes[end_k]["end_idx"],
+                    "end_idx": strokes[box_end_k]["end_idx"],
                     "zg": _r(zg0, 2),
                     "zd": _r(zd0, 2),
                 }
