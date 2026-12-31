@@ -229,40 +229,58 @@
           </div>
 
           <!-- Clean Single-Line Holdings Toolbar -->
-          <div class="bg-white dark:bg-[#0f172a] rounded-2xl px-3.5 py-2.5 border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark flex items-center justify-between gap-2 flex-wrap">
-            <div class="flex items-center gap-2">
-              <button
-                @click="openHoldingModal()"
-                class="px-3.5 h-8 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-sm transition whitespace-nowrap"
-              >
-                + 添加持仓
-              </button>
-              <span
-                v-if="sectorConcentration.top"
-                :title="sectorConcentration.detail"
-                :class="[
-                  'inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border cursor-help',
-                  sectorConcentration.warn
-                    ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 font-semibold'
-                    : 'bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200/80 dark:border-slate-700',
-                ]"
-              >
-                <template v-if="sectorConcentration.warn">
-                  ⚠️ 板块集中：{{ sectorConcentration.top.ind }} {{ sectorConcentration.top.count }}只 ({{ sectorConcentration.top.pct }}%)，注意同涨同跌
-                </template>
-                <template v-else>
-                  📊 行业均衡（最大：{{ sectorConcentration.top.ind }} {{ sectorConcentration.top.pct }}%）
-                </template>
-              </span>
+          <div class="bg-white dark:bg-[#0f172a] rounded-2xl px-3.5 py-2.5 border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark space-y-2 sm:space-y-0">
+            <div class="flex items-center justify-between gap-2">
+              <div class="flex items-center gap-2 min-w-0">
+                <button
+                  @click="openHoldingModal()"
+                  class="px-3.5 h-8 rounded-xl bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 shadow-sm transition whitespace-nowrap shrink-0"
+                >
+                  + 添加持仓
+                </button>
+                <span
+                  v-if="sectorConcentration.top"
+                  :title="sectorConcentration.detail"
+                  :class="[
+                    'hidden sm:inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border cursor-help whitespace-nowrap',
+                    sectorConcentration.warn
+                      ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 font-semibold'
+                      : 'bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200/80 dark:border-slate-700',
+                  ]"
+                >
+                  <template v-if="sectorConcentration.warn">
+                    ⚠️ 板块集中：{{ sectorConcentration.top.ind }} {{ sectorConcentration.top.count }}只 ({{ sectorConcentration.top.pct }}%)，注意同涨同跌
+                  </template>
+                  <template v-else>
+                    📊 行业均衡（最大：{{ sectorConcentration.top.ind }} {{ sectorConcentration.top.pct }}%）
+                  </template>
+                </span>
+              </div>
+              <div class="flex items-center gap-2 text-xs shrink-0">
+                <span class="text-slate-400 hidden sm:inline">排序</span>
+                <select v-model="holdingSort" class="border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 h-8 text-xs bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 outline-none">
+                  <option value="risk">风险紧急优先</option>
+                  <option value="pnl">按浮盈从高到低</option>
+                  <option value="pct">按今日涨跌</option>
+                  <option value="order">按添加顺序</option>
+                </select>
+              </div>
             </div>
-            <div class="flex items-center gap-2 text-xs">
-              <span class="text-slate-400 hidden sm:inline">排序</span>
-              <select v-model="holdingSort" class="border border-slate-200 dark:border-slate-700 rounded-lg px-2.5 py-1 text-xs bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 outline-none">
-                <option value="risk">风险紧急优先</option>
-                <option value="pnl">按浮盈从高到低</option>
-                <option value="pct">按今日涨跌</option>
-                <option value="order">按添加顺序</option>
-              </select>
+            <div
+              v-if="sectorConcentration.top"
+              :class="[
+                'sm:hidden flex items-center gap-1.5 text-[11px] px-2.5 py-1.5 rounded-lg border truncate',
+                sectorConcentration.warn
+                  ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 font-semibold'
+                  : 'bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200/80 dark:border-slate-700',
+              ]"
+            >
+              <template v-if="sectorConcentration.warn">
+                ⚠️ 板块集中：{{ sectorConcentration.top.ind }} {{ sectorConcentration.top.count }}只({{ sectorConcentration.top.pct }}%) · 注意同涨同跌
+              </template>
+              <template v-else>
+                📊 行业均衡（最大：{{ sectorConcentration.top.ind }} {{ sectorConcentration.top.pct }}%）
+              </template>
             </div>
           </div>
 
