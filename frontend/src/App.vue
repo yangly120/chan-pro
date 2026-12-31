@@ -128,7 +128,7 @@
               <span>{{ thermo.text }}</span>
             </div>
             <div class="flex items-center gap-2 shrink-0">
-              <span v-if="marketMood.est_limit_up || marketMood.est_limit_down" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/70 dark:bg-slate-900/50 border border-current/15 num-tabular">
+              <span v-if="marketMood.est_limit_up || marketMood.est_limit_down" class="inline-flex items-center gap-1.5 text-[10px] sm:text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/70 dark:bg-slate-900/50 border border-current/15 num-tabular">
                 <span class="text-up">涨停 ~{{ marketMood.est_limit_up }}</span>
                 <span class="opacity-40">·</span>
                 <span class="text-down">跌停 ~{{ marketMood.est_limit_down }}</span>
