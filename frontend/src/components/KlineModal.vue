@@ -242,9 +242,6 @@
         </div>
         <div :class="dualMode ? 'w-full h-full grid grid-cols-2 gap-2' : 'w-full h-full'">
           <div v-if="dualMode" class="relative h-full border-r border-slate-200 dark:border-slate-800 pr-1">
-            <div class="absolute top-1.5 left-2 z-20 text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 pointer-events-none">
-              大级别 · 日线结构 {{ dualDayBadge ? `(${dualDayBadge})` : '' }}
-            </div>
             <div ref="dayChartEl" class="w-full h-full"></div>
           </div>
           <div ref="chartEl" class="w-full h-full"></div>
@@ -794,80 +791,106 @@ async function renderDualDayChart() {
     if (!dayChartEl.value) return;
     disposeDayChart();
     const isDk = Boolean(props.dark);
+    const bgCanvas = isDk ? '#0b1120' : '#ffffff';
+    const bgSub = isDk ? '#0f172a' : '#f8fafc';
+    const borderCol = isDk ? '#1e293b' : '#cbd5e1';
+    const splitCol = isDk ? '#1e293b' : '#e2e8f0';
+    const titleCol = isDk ? '#e2e8f0' : '#1e293b';
+    const labelCol = isDk ? '#94a3b8' : '#334155';
+    const axisCol = isDk ? '#334155' : '#94a3b8';
+    const upCol = isDk ? '#f87171' : '#dc2626';
+    const dnCol = isDk ? '#34d399' : '#059669';
     dayChart = echarts.init(dayChartEl.value);
     const zsBoxes = Array.isArray(ch.zs_boxes) ? ch.zs_boxes : [];
     const zsAreas = zsBoxes.map((zb: any) => [
       {
         xAxis: zb.start_date,
         yAxis: zb.zd,
-        itemStyle: { color: isDk ? 'rgba(59,130,246,0.18)' : 'rgba(37,99,235,0.11)', borderColor: isDk ? '#60a5fa' : '#2563eb', borderWidth: 1.4, borderType: 'dashed' },
+        itemStyle: { color: isDk ? 'rgba(59,130,246,0.18)' : 'rgba(37,99,235,0.11)', borderColor: isDk ? '#60a5fa' : '#2563eb', borderWidth: 1.5, borderType: 'dashed' },
       },
       { xAxis: zb.end_date, yAxis: zb.zg },
     ]);
     dayChart.setOption({
       animation: false,
-      backgroundColor: isDk ? '#0b1120' : '#ffffff',
-      tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+      backgroundColor: bgCanvas,
+      title: [
+        { text: `日线 + BOLL(20,2) + 缠论中枢${dualDayBadge.value ? ` · ${dualDayBadge.value}` : ''}`, left: 54, top: 24, textStyle: { fontSize: 12, fontWeight: 700, color: titleCol } },
+        { text: 'MACD(12,26,9)', left: 54, top: '51%', textStyle: { fontSize: 12, fontWeight: 700, color: titleCol } },
+        { text: 'KDJ(9,3,3)', left: 54, top: '71%', textStyle: { fontSize: 12, fontWeight: 700, color: titleCol } },
+      ],
+      tooltip: {
+        trigger: 'axis',
+        axisPointer: { type: 'cross' },
+        backgroundColor: isDk ? 'rgba(15,23,42,0.96)' : 'rgba(255,255,255,0.96)',
+        borderColor: borderCol,
+        textStyle: { color: isDk ? '#f1f5f9' : '#0f172a', fontSize: 12 },
+      },
       axisPointer: { link: [{ xAxisIndex: 'all' }] },
+      legend: {
+        top: 0,
+        left: 'center',
+        type: 'scroll',
+        textStyle: { color: labelCol, fontSize: 11 },
+        data: ['日K', '缠论笔', 'BOLL上轨', 'BOLL中轨', 'BOLL下轨', 'K值', 'D值', 'J值'],
+      },
       grid: [
-        { left: '8%', right: '3%', top: '7%', height: '50%' },
-        { left: '8%', right: '3%', top: '60%', height: '14%' },
-        { left: '8%', right: '3%', top: '77%', height: '14%' },
-      ],
-      xAxis: [
-        { type: 'category', data: ch.dates, boundaryGap: true, axisLine: { lineStyle: { color: isDk ? '#334155' : '#cbd5e1' } }, axisLabel: { show: false } },
-        { type: 'category', gridIndex: 1, data: ch.dates, boundaryGap: true, axisLine: { lineStyle: { color: isDk ? '#334155' : '#cbd5e1' } }, axisLabel: { show: false } },
-        { type: 'category', gridIndex: 2, data: ch.dates, boundaryGap: true, axisLine: { lineStyle: { color: isDk ? '#334155' : '#cbd5e1' } }, axisLabel: { color: isDk ? '#94a3b8' : '#64748b', fontSize: 10 } },
-      ],
-      yAxis: [
-        { scale: true, splitLine: { lineStyle: { color: isDk ? '#1e293b' : '#f1f5f9' } }, axisLabel: { color: isDk ? '#94a3b8' : '#64748b', fontSize: 10 } },
-        { scale: true, gridIndex: 1, splitNumber: 2, splitLine: { show: false }, axisLabel: { show: false } },
-        { scale: true, gridIndex: 2, splitNumber: 2, splitLine: { lineStyle: { color: isDk ? '#1e293b' : '#f1f5f9', type: 'dashed' } }, axisLabel: { color: isDk ? '#94a3b8' : '#64748b', fontSize: 9 } },
+        { left: 54, right: 16, top: 46, bottom: '50.5%', show: true, borderColor: borderCol, borderWidth: 1, backgroundColor: bgCanvas },
+        { left: 54, right: 16, top: '54.5%', height: '14.5%', show: true, borderColor: borderCol, borderWidth: 1, backgroundColor: bgSub },
+        { left: 54, right: 16, top: '74.5%', height: '14.5%', show: true, borderColor: borderCol, borderWidth: 1, backgroundColor: bgSub },
       ],
       dataZoom: [
         { type: 'inside', xAxisIndex: [0, 1, 2], start: 35, end: 100 },
-        { type: 'slider', xAxisIndex: [0, 1, 2], start: 35, end: 100, height: 14, bottom: 2 },
+        { type: 'slider', xAxisIndex: [0, 1, 2], top: '93%', height: 22, start: 35, end: 100, borderColor: borderCol, backgroundColor: bgSub, fillerColor: isDk ? 'rgba(59,130,246,0.22)' : 'rgba(37,99,235,0.12)', textStyle: { color: labelCol, fontSize: 11 } },
+      ],
+      xAxis: [
+        { type: 'category', data: ch.dates, boundaryGap: false, axisLine: { lineStyle: { color: axisCol } }, axisLabel: { show: false } },
+        { type: 'category', gridIndex: 1, data: ch.dates, boundaryGap: false, axisLine: { lineStyle: { color: axisCol } }, axisLabel: { show: false } },
+        { type: 'category', gridIndex: 2, data: ch.dates, boundaryGap: false, axisLine: { lineStyle: { color: axisCol } }, axisLabel: { color: labelCol, fontSize: 11 } },
+      ],
+      yAxis: [
+        { scale: true, splitLine: { lineStyle: { color: splitCol, type: 'dashed' } }, axisLabel: { color: labelCol, fontSize: 11 } },
+        { scale: true, gridIndex: 1, splitNumber: 2, splitLine: { lineStyle: { color: splitCol, type: 'dashed' } }, axisLabel: { color: labelCol, fontSize: 11 } },
+        { scale: true, gridIndex: 2, splitNumber: 3, splitLine: { lineStyle: { color: splitCol, type: 'dashed' } }, axisLabel: { color: labelCol, fontSize: 11 } },
       ],
       series: [
         {
           name: '日K',
           type: 'candlestick',
           data: ch.ohlc,
-          itemStyle: { color: '#ef4444', color0: '#10b981', borderColor: '#ef4444', borderColor0: '#10b981' },
+          itemStyle: { color: upCol, color0: dnCol, borderColor: upCol, borderColor0: dnCol },
           markArea: { silent: true, data: zsAreas },
         },
-        { name: 'BOLL上', type: 'line', data: ch.boll_up || [], symbol: 'none', lineStyle: { color: '#a855f7', width: 1, type: 'dotted', opacity: 0.7 } },
-        { name: 'BOLL中', type: 'line', data: ch.boll_mid || [], symbol: 'none', lineStyle: { color: '#64748b', width: 1, opacity: 0.65 } },
-        { name: 'BOLL下', type: 'line', data: ch.boll_dn || [], symbol: 'none', lineStyle: { color: '#14b8a6', width: 1, type: 'dotted', opacity: 0.7 } },
         {
-          name: '笔',
+          name: '缠论笔',
           type: 'line',
           data: ch.stroke_points || [],
-          smooth: false,
           symbol: 'circle',
-          symbolSize: 4,
-          lineStyle: { color: '#f97316', width: 1.8, type: 'dashed' },
-          itemStyle: { color: '#f97316' },
+          symbolSize: 6,
+          lineStyle: { color: '#ea580c', width: 2, type: 'dashed' },
+          itemStyle: { color: '#ea580c' },
         },
+        { name: 'BOLL上轨', type: 'line', data: ch.boll_up || [], showSymbol: false, lineStyle: { width: 1.1, color: '#fb923c', opacity: 0.72 } },
+        { name: 'BOLL中轨', type: 'line', data: ch.boll_mid || [], showSymbol: false, lineStyle: { width: 1.2, color: '#0284c7', opacity: 0.78 } },
+        { name: 'BOLL下轨', type: 'line', data: ch.boll_dn || [], showSymbol: false, lineStyle: { width: 1.1, color: '#14b8a6', opacity: 0.72 } },
         {
-          name: 'MACD',
+          name: 'MACD柱',
           type: 'bar',
           xAxisIndex: 1,
           yAxisIndex: 1,
-          data: (ch.hist || []).map((v: number) => ({ value: v, itemStyle: { color: v >= 0 ? '#ef4444' : '#10b981' } })),
+          data: (ch.hist || []).map((v: number) => ({ value: v, itemStyle: { color: v >= 0 ? upCol : dnCol } })),
         },
-        { name: 'DIF', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: ch.dif || [], symbol: 'none', lineStyle: { color: '#2563eb', width: 1.2 } },
-        { name: 'DEA', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: ch.dea || [], symbol: 'none', lineStyle: { color: '#f59e0b', width: 1.2 } },
-        { name: 'K', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: ch.kdj_k || [], symbol: 'none', lineStyle: { color: '#9333ea', width: 1.2 } },
-        { name: 'D', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: ch.kdj_d || [], symbol: 'none', lineStyle: { color: '#f59e0b', width: 1.2 } },
+        { name: 'DIF', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: ch.dif || [], showSymbol: false, lineStyle: { color: '#2563eb', width: 1.3 } },
+        { name: 'DEA', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: ch.dea || [], showSymbol: false, lineStyle: { color: '#f59e0b', width: 1.3 } },
+        { name: 'K值', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: ch.kdj_k || [], showSymbol: false, lineStyle: { color: '#2563eb', width: 1.2 } },
+        { name: 'D值', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: ch.kdj_d || [], showSymbol: false, lineStyle: { color: '#f59e0b', width: 1.2 } },
         {
-          name: 'J',
+          name: 'J值',
           type: 'line',
           xAxisIndex: 2,
           yAxisIndex: 2,
           data: ch.kdj_j || [],
-          symbol: 'none',
-          lineStyle: { color: '#2563eb', width: 1.3 },
+          showSymbol: false,
+          lineStyle: { color: '#9333ea', width: 1.3 },
           markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', width: 0.8, color: '#94a3b8' }, label: { show: false }, data: [{ yAxis: 80 }, { yAxis: 20 }] },
         },
       ],
