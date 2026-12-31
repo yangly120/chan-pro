@@ -1004,15 +1004,16 @@
 </template>
 
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
+import { computed, defineAsyncComponent, onBeforeUnmount, onMounted, reactive, ref } from 'vue';
 import { api, type AiConfig, type AlertConfig, type AlertLog, type Holding, type TradeRecord, type WatchItem } from './services/api';
 import { DEFAULT_AI_CONFIG, DEFAULT_ALERT_CONFIG } from './types';
 import { buyTagClass, fmtAmt, fmtPct, getBoardTag, isTradingHours, matchBoardFilter, scoreBadgeClass, sectorTagClass, sellBadgeClass, todayStr } from './utils/chan';
-import KlineModal from './components/KlineModal.vue';
-import JournalPanel from './components/JournalPanel.vue';
 import AlertPanel from './components/AlertPanel.vue';
 import GuideModal from './components/GuideModal.vue';
 import AiReportModal from './components/AiReportModal.vue';
+
+const KlineModal = defineAsyncComponent(() => import('./components/KlineModal.vue'));
+const JournalPanel = defineAsyncComponent(() => import('./components/JournalPanel.vue'));
 
 const activeTab = ref<'holdings' | 'watchlist' | 'screener' | 'journal' | 'alerts'>('holdings');
 const period = ref<'m30' | 'm15'>('m30');

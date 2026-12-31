@@ -9,6 +9,7 @@ from typing import Any
 from apscheduler.schedulers.asyncio import AsyncIOScheduler
 from apscheduler.triggers.cron import CronTrigger
 from fastapi import FastAPI, Request
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -71,6 +72,7 @@ async def lifespan(_app: FastAPI):
 
 
 app = FastAPI(title="缠论看板 Pro (FastAPI)", docs_url=None, redoc_url=None, lifespan=lifespan)
+app.add_middleware(GZipMiddleware, minimum_size=500, compresslevel=6)
 
 
 @app.middleware("http")
@@ -641,7 +643,8 @@ async def serve_spa(full_path: str, request: Request):
     if FRONTEND_DIST_DIR.is_dir():
         target = FRONTEND_DIST_DIR / full_path
         if full_path and target.is_file() and FRONTEND_DIST_DIR.resolve() in target.resolve().parents:
-            return FileResponse(target)
+            headers = {"Cache-Control": "private, max-age=31536000, immutable"} if full_path.startswith("assets/") else {"Cache-Control": "private, max-age=3600"}
+            return FileResponse(target, headers=headers)
         index_file = FRONTEND_DIST_DIR / "index.html"
         if index_file.is_file():
             return FileResponse(index_file, headers={"Cache-Control": "no-store"})
