@@ -18,7 +18,7 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks: {
-          echarts: ['echarts'],
+          klinecharts: ['klinecharts'],
           vue: ['vue'],
         },
       },

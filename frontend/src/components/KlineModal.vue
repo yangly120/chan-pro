@@ -217,14 +217,14 @@
         </div>
       </div>
 
-      <!-- ECharts 3-Panel Canvas (K-Line + BOLL + Orange Bi + Zhongshu | MACD | KDJ + Slider) -->
-      <div class="flex-1 relative min-h-0" :class="dark ? 'bg-[#0b1120]' : 'bg-white'">
+      <!-- KLineChart 3-Panel Canvas (K-Line + BOLL + Orange Bi + Zhongshu | MACD | KDJ) -->
+      <div class="flex-1 relative min-h-0 p-1.5 sm:p-2" :class="dark ? 'bg-[#0b1120]' : 'bg-white'">
         <div v-if="loading" class="absolute inset-0 z-10 flex items-center justify-center text-sm" :class="dark ? 'bg-[#0b1120]/85 text-slate-300' : 'bg-white/80 text-slate-500'">
           正在拉取实时 K 线并计算缠论中枢...
         </div>
         <div
           v-if="loadingMore && !loading"
-          class="absolute top-2 left-14 z-20 px-2.5 py-1 rounded-full text-[11px] font-semibold shadow-md border flex items-center gap-1.5"
+          class="absolute top-3 left-14 z-20 px-2.5 py-1 rounded-full text-[11px] font-semibold shadow-md border flex items-center gap-1.5"
           :class="dark ? 'bg-slate-800/95 border-blue-700 text-blue-300' : 'bg-white/95 border-blue-200 text-blue-700'"
         >
           <span class="inline-block w-2.5 h-2.5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></span>
@@ -232,19 +232,29 @@
         </div>
         <div
           v-else-if="loadedBars > 0 && !loading && !errMsg"
-          class="absolute top-1.5 right-3 z-20 text-[10px] px-2 py-0.5 rounded-full pointer-events-none select-none num-tabular"
+          class="absolute top-2.5 right-4 z-20 text-[10px] px-2 py-0.5 rounded-full pointer-events-none select-none num-tabular"
           :class="dark ? 'bg-slate-800/80 text-slate-400' : 'bg-slate-100/85 text-slate-500'"
         >
-          {{ loadedBars }}根K线{{ hasMoreHistory ? ' · 缩小/左拖加载更多' : ' · 已全量加载' }}
+          {{ loadedBars }}根K线{{ hasMoreHistory ? ' · 左拖/缩小加载更多' : ' · 已全量加载' }}
         </div>
         <div v-if="errMsg" class="absolute inset-0 z-10 flex items-center justify-center text-red-500 text-sm px-4 text-center" :class="dark ? 'bg-[#0b1120]/90' : 'bg-white/90'">
           {{ errMsg }}
         </div>
         <div :class="dualMode ? 'w-full h-full grid grid-cols-2 gap-2' : 'w-full h-full'">
-          <div v-if="dualMode" class="relative h-full border-r border-slate-200 dark:border-slate-800 pr-1">
-            <div ref="dayChartEl" class="w-full h-full"></div>
+          <div v-if="dualMode" class="relative h-full flex flex-col rounded-lg border overflow-hidden" :class="dark ? 'border-slate-800 bg-[#0b1120]' : 'border-slate-200 bg-white'">
+            <div class="px-2.5 py-1 text-[11px] font-bold border-b flex items-center justify-between shrink-0" :class="dark ? 'border-slate-800 bg-slate-900/70 text-slate-200' : 'border-slate-100 bg-slate-50 text-slate-700'">
+              <span>📅 日线（大级别趋势）</span>
+              <span v-if="dualDayBadge" class="text-[10px] font-semibold text-blue-600 dark:text-blue-400">{{ dualDayBadge }}</span>
+            </div>
+            <div ref="dayChartEl" class="flex-1 w-full min-h-0"></div>
           </div>
-          <div ref="chartEl" class="w-full h-full"></div>
+          <div class="relative h-full flex flex-col rounded-lg border overflow-hidden" :class="dark ? 'border-slate-800 bg-[#0b1120]' : 'border-slate-200 bg-white'">
+            <div v-if="dualMode" class="px-2.5 py-1 text-[11px] font-bold border-b flex items-center justify-between shrink-0" :class="dark ? 'border-slate-800 bg-slate-900/70 text-slate-200' : 'border-slate-100 bg-slate-50 text-slate-700'">
+              <span>⏱️ {{ curPeriod === 'm15' ? '15分钟' : '30分钟' }}（操作级别）</span>
+              <span class="text-[10px] font-normal text-slate-400">滚轮缩放 · 拖拽平移</span>
+            </div>
+            <div ref="chartEl" class="flex-1 w-full min-h-0"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -253,9 +263,16 @@
 
 <script setup lang="ts">
 import { nextTick, onBeforeUnmount, ref, watch } from 'vue';
-import * as echarts from 'echarts';
+import { ActionType } from 'klinecharts';
 import { api, type TradeRecord } from '../services/api';
 import { buyTagClass, fmtPct, getBoardTag, matchTradeBarIndex, scoreBadgeClass, sectorTagClass, sellBadgeClass } from '../utils/chan';
+import {
+  applyChanDataAndOverlays,
+  createChanKLineInstance,
+  disposeKLineChart,
+  type KLineChartInstance,
+  type TradeMarkerInput,
+} from '../utils/chanKline';
 
 const props = defineProps<{
   visible: boolean;
@@ -297,7 +314,7 @@ const sectorTag = ref('');
 const livePrice = ref<number>(0);
 const livePct = ref<number>(0);
 const isIndex = ref(false);
-let chartInst: echarts.ECharts | null = null;
+let chartInst: KLineChartInstance | null = null;
 const MAX_HISTORY_BARS = 640;
 const curBarCount = ref(240);
 const loadedBars = ref(0);
@@ -358,30 +375,15 @@ async function switchBtMode(m: 'buy23' | 'high_win' | 'all') {
 }
 
 function disposeChart() {
-  if (chartInst) {
-    chartInst.dispose();
-    chartInst = null;
+  if (chartInst && chartEl.value) {
+    disposeKLineChart(chartEl.value);
   }
-}
-
-function handleChartWheel(e: WheelEvent) {
-  if (!chartInst || !props.visible) return;
-  e.preventDefault();
-  const opt: any = chartInst.getOption();
-  const dz = opt?.dataZoom?.[0];
-  const curStart = typeof dz?.start === 'number' ? dz.start : 68;
-  const curEnd = typeof dz?.end === 'number' ? dz.end : 100;
-  const span = Math.max(4, curEnd - curStart);
-  const factor = e.deltaY > 0 ? 1.2 : 0.82;
-  const nextSpan = Math.max(4, Math.min(100, span * factor));
-  // Anchor the right edge (latest bar stays pinned, only left edge expands/contracts like Futu/Tongdaxin)
-  const nextEnd = curEnd >= 99 ? 100 : curEnd;
-  const nextStart = Math.max(0, nextEnd - nextSpan);
-  chartInst.dispatchAction({ type: 'dataZoom', start: nextStart, end: nextEnd });
+  chartInst = null;
 }
 
 function handleResize() {
   if (chartInst) chartInst.resize();
+  if (dayChart) dayChart.resize();
 }
 
 function toggleModalFullscreen() {
@@ -389,7 +391,7 @@ function toggleModalFullscreen() {
   nextTick(() => setTimeout(handleResize, 60));
 }
 
-async function loadAndRender(_skipBtReset = false, customZoom?: { start: number; end: number }, silentExpand = false) {
+async function loadAndRender(_skipBtReset = false, silentExpand = false) {
   if (!props.visible || !props.stock) return;
   if (silentExpand) {
     loadingMore.value = true;
@@ -404,6 +406,10 @@ async function loadAndRender(_skipBtReset = false, customZoom?: { start: number;
 
   try {
     const code = props.stock.code;
+    const prevBarSpace = chartInst ? chartInst.getBarSpace() : undefined;
+    const prevRange = chartInst ? chartInst.getVisibleRange() : null;
+    const prevBars = loadedBars.value;
+
     const data = await api.fetchKlineDetail(code, curPeriod.value, props.stock.cost_price || 0, isIndex.value, curBarCount.value);
     const res = data?.analysis;
     if (!data?.ok || !res || !res.chart) {
@@ -423,305 +429,74 @@ async function loadAndRender(_skipBtReset = false, customZoom?: { start: number;
 
     await nextTick();
     if (!chartEl.value) return;
-    const prevBars = loadedBars.value;
     const c = res.chart;
     const dates: string[] = c.dates || [];
+    const fullDates: string[] = c.full_dates || dates;
     loadedBars.value = dates.length;
     hasMoreHistory.value = curBarCount.value < MAX_HISTORY_BARS && dates.length >= curBarCount.value - 5;
 
-    if (!chartInst) {
-      chartInst = echarts.init(chartEl.value);
-    } else if (!silentExpand) {
-      disposeChart();
-      chartInst = echarts.init(chartEl.value);
-    }
-    const fullDates: string[] = c.full_dates || dates;
-    const ohlc: number[][] = c.ohlc || [];
-    const hist: number[] = c.hist || [];
-    const dif: number[] = c.dif || [];
-    const dea: number[] = c.dea || [];
-    const bollUp: (number | null)[] = c.boll_up || [];
-    const bollMid: (number | null)[] = c.boll_mid || [];
-    const bollDn: (number | null)[] = c.boll_dn || [];
-    const kdjK: number[] = c.kdj_k || [];
-    const kdjD: number[] = c.kdj_d || [];
-    const kdjJ: number[] = c.kdj_j || [];
-
-    const markAreas: any[] = [];
-    const boxes = Array.isArray(c.zs_boxes) && c.zs_boxes.length ? c.zs_boxes : c.zs_box ? [c.zs_box] : [];
-    for (const box of boxes) {
-      if (box && box.zg && box.zd && box.start_date && box.end_date) {
-        const isLatest = box.is_latest !== false;
-        markAreas.push([
-          {
-            name: isLatest ? `最新中枢 [${box.zd}~${box.zg}]` : `中枢${box.index || ''} [${box.zd}~${box.zg}]`,
-            yAxis: box.zd,
-            xAxis: box.start_date,
-            itemStyle: { color: 'rgba(37,99,235,0.12)', borderColor: '#2563eb', borderWidth: 1.5, borderType: 'dashed' },
-            label: { show: false },
-          },
-          { yAxis: box.zg, xAxis: box.end_date },
-        ]);
-      }
-    }
-
     const isMob = window.innerWidth <= 768;
-    const gLeft = isMob ? 38 : 58;
-    const gRight = isMob ? 10 : 86;
+    const isDarkMode = Boolean(props.dark);
 
-    const markLines: any[] = [];
-    if (res.stop_loss_px && res.stop_loss_px > 0 && !isIndex.value) {
-      markLines.push({
-        yAxis: res.stop_loss_px,
-        label: { formatter: `止损 ${res.stop_loss_px}`, position: isMob ? 'insideEndBottom' : 'end', color: '#b45309', fontSize: 11 },
-        lineStyle: { color: '#d97706', type: 'dashed', width: 1.4 },
+    if (!chartInst || !silentExpand) {
+      disposeChart();
+      chartInst = createChanKLineInstance(chartEl.value, isDarkMode, isMob, curPeriod.value);
+      if (!chartInst) return;
+      chartInst.subscribeAction(ActionType.OnVisibleRangeChange, (range: any) => {
+        if (!props.visible || loadingMore.value || !hasMoreHistory.value) return;
+        const fromIdx = typeof range?.from === 'number' ? range.from : 999;
+        if (fromIdx <= 15 && curBarCount.value < MAX_HISTORY_BARS) {
+          if (zoomDebounce) clearTimeout(zoomDebounce);
+          zoomDebounce = setTimeout(() => {
+            if (!props.visible || loadingMore.value || curBarCount.value >= MAX_HISTORY_BARS) return;
+            curBarCount.value = MAX_HISTORY_BARS;
+            loadAndRender(true, true);
+          }, 220);
+        }
       });
     }
-    if (props.stock.cost_price && props.stock.cost_price > 0) {
-      markLines.push({
-        yAxis: props.stock.cost_price,
-        label: { formatter: `成本 ${props.stock.cost_price}`, position: isMob ? 'insideEndTop' : 'end', color: '#7c3aed', fontSize: 11 },
-        lineStyle: { color: '#7c3aed', type: 'dotted', width: 1.6 },
-      });
-    }
 
-    // Trade B/S markers & connecting arrow (real trades OR historical backtest replay)
-    const markPoints: any[] = [];
+    const tradeMarkers: TradeMarkerInput[] = [];
     if (btActive.value && Array.isArray(btResult.value?.trades)) {
       for (const tr of btResult.value.trades) {
-        const bIdx = dates.indexOf(tr.buy_date);
-        const sIdx = dates.indexOf(tr.sell_date);
-        if (bIdx >= 0) {
-          markPoints.push({
-            name: tr.buy_signal || '买',
-            coord: [dates[bIdx], tr.buy_price],
-            value: 'B',
-            symbol: 'pin',
-            symbolSize: 30,
-            itemStyle: { color: '#dc2626' },
-            label: { color: '#fff', fontWeight: 'bold', fontSize: 10 },
-          });
-        }
-        if (sIdx >= 0 && !tr.is_open) {
-          markPoints.push({
-            name: `${tr.sell_signal} (${fmtPct(tr.pnl_pct)})`,
-            coord: [dates[sIdx], tr.sell_price],
-            value: 'S',
-            symbol: 'pin',
-            symbolSize: 30,
-            itemStyle: { color: '#059669' },
-            label: { color: '#fff', fontWeight: 'bold', fontSize: 10 },
-          });
-        }
-        if (bIdx >= 0 && sIdx >= 0) {
-          markLines.push([
-            {
-              coord: [dates[bIdx], tr.buy_price],
-              lineStyle: { color: tr.pnl_pct >= 0 ? '#dc2626' : '#059669', width: 2, type: tr.is_open ? 'dashed' : 'solid' },
-            },
-            { coord: [dates[sIdx], tr.sell_price] },
-          ]);
-        }
+        tradeMarkers.push({
+          buyIdx: dates.indexOf(tr.buy_date),
+          sellIdx: dates.indexOf(tr.sell_date),
+          buyPrice: Number(tr.buy_price) || 0,
+          sellPrice: Number(tr.sell_price) || 0,
+          pnlPct: Number(tr.pnl_pct) || 0,
+          isOpen: Boolean(tr.is_open),
+        });
       }
     } else {
       const tradesForStock = props.tradeOverlay
         ? [props.tradeOverlay]
         : (props.allTrades || []).filter((t) => t.code === code);
-
       for (const tr of tradesForStock) {
-        const bIdx = matchTradeBarIndex(fullDates, tr.buy_date);
-        const sIdx = matchTradeBarIndex(fullDates, tr.sell_date);
-        if (bIdx >= 0 && tr.buy_price > 0) {
-          markPoints.push({
-            name: '买',
-            coord: [dates[bIdx], tr.buy_price],
-            value: 'B',
-            symbol: 'pin',
-            symbolSize: 32,
-            itemStyle: { color: '#dc2626' },
-            label: { color: '#fff', fontWeight: 'bold', fontSize: 11 },
-          });
-        }
-        if (sIdx >= 0 && tr.sell_price > 0) {
-          markPoints.push({
-            name: '卖',
-            coord: [dates[sIdx], tr.sell_price],
-            value: 'S',
-            symbol: 'pin',
-            symbolSize: 32,
-            itemStyle: { color: '#059669' },
-            label: { color: '#fff', fontWeight: 'bold', fontSize: 11 },
-          });
-        }
-        if (bIdx >= 0 && sIdx >= 0 && tr.buy_price > 0 && tr.sell_price > 0) {
-          markLines.push([
-            { coord: [dates[bIdx], tr.buy_price], lineStyle: { color: tr.pnl_pct >= 0 ? '#dc2626' : '#059669', width: 2, type: 'solid' } },
-            { coord: [dates[sIdx], tr.sell_price] },
-          ]);
-        }
+        tradeMarkers.push({
+          buyIdx: matchTradeBarIndex(fullDates, tr.buy_date),
+          sellIdx: matchTradeBarIndex(fullDates, tr.sell_date),
+          buyPrice: Number(tr.buy_price) || 0,
+          sellPrice: Number(tr.sell_price) || 0,
+          pnlPct: Number(tr.pnl_pct) || 0,
+        });
       }
     }
 
-    const strokeData: Array<[string, number]> = Array.isArray(c.stroke_points)
-      ? c.stroke_points.filter((p: any) => Array.isArray(p) && p.length >= 2 && Number.isFinite(Number(p[1])))
-      : [];
+    const defaultBarSpace = btActive.value ? (isMob ? 5 : 7) : (isMob ? 7 : 10);
+    applyChanDataAndOverlays(chartInst, c, {
+      isDark: isDarkMode,
+      stopLossPx: res.stop_loss_px,
+      costPrice: props.stock.cost_price,
+      isIndex: isIndex.value,
+      trades: tradeMarkers,
+      barSpace: silentExpand && prevBarSpace ? prevBarSpace : defaultBarSpace,
+    });
 
-    let zoomStart = btActive.value ? 18 : 68;
-    let zoomEnd = 100;
-    if (customZoom && prevBars > 0 && dates.length > prevBars) {
-      // Preserve user's visible window smoothly after prepending older historical bars
+    if (silentExpand && prevRange && prevBars > 0 && dates.length > prevBars) {
       const added = dates.length - prevBars;
-      const oldStartIdx = (customZoom.start / 100) * prevBars;
-      const oldEndIdx = (customZoom.end / 100) * prevBars;
-      zoomStart = Math.max(0, Math.min(95, ((oldStartIdx + added) / dates.length) * 100 - 8));
-      zoomEnd = Math.max(zoomStart + 5, Math.min(100, ((oldEndIdx + added) / dates.length) * 100));
-    } else if (customZoom) {
-      zoomStart = customZoom.start;
-      zoomEnd = customZoom.end;
+      chartInst.scrollToDataIndex(Math.min(dates.length - 1, (prevRange.to || prevBars) + added));
     }
-    const isDarkMode = Boolean(props.dark);
-    const bgCanvas = isDarkMode ? '#0b1120' : '#ffffff';
-    const bgSub = isDarkMode ? '#0f172a' : '#f8fafc';
-    const borderCol = isDarkMode ? '#1e293b' : '#cbd5e1';
-    const splitCol = isDarkMode ? '#1e293b' : '#e2e8f0';
-    const titleCol = isDarkMode ? '#e2e8f0' : '#1e293b';
-    const labelCol = isDarkMode ? '#94a3b8' : '#334155';
-    const axisCol = isDarkMode ? '#334155' : '#94a3b8';
-    const upCol = isDarkMode ? '#f87171' : '#dc2626';
-    const dnCol = isDarkMode ? '#34d399' : '#059669';
-
-    chartInst.setOption({
-      backgroundColor: bgCanvas,
-      animation: false,
-      title: [
-        { text: 'K线 + BOLL(20,2) + 缠论中枢', left: gLeft, top: 24, textStyle: { fontSize: isMob ? 11 : 12, fontWeight: 700, color: titleCol } },
-        { text: 'MACD(12,26,9)', left: gLeft, top: '51%', textStyle: { fontSize: isMob ? 11 : 12, fontWeight: 700, color: titleCol } },
-        { text: 'KDJ(9,3,3)', left: gLeft, top: '71%', textStyle: { fontSize: isMob ? 11 : 12, fontWeight: 700, color: titleCol } },
-      ],
-      tooltip: {
-        trigger: 'axis',
-        axisPointer: { type: 'cross' },
-        backgroundColor: isDarkMode ? 'rgba(15,23,42,0.96)' : 'rgba(255,255,255,0.96)',
-        borderColor: borderCol,
-        textStyle: { color: isDarkMode ? '#f1f5f9' : '#0f172a', fontSize: 12 },
-        formatter(params: any) {
-          if (!Array.isArray(params) || !params.length) return '';
-          const dateStr = params[0].axisValue || '';
-          let html = `<div style="font-weight:700;margin-bottom:4px;border-bottom:1px solid ${splitCol};padding-bottom:3px;">${dateStr}</div>`;
-          for (const pt of params) {
-            if (pt.seriesType === 'candlestick' && Array.isArray(pt.data)) {
-              const [, o, cl, l, h] = pt.data;
-              const cls = cl >= o ? upCol : dnCol;
-              html += `<div>开盘：<strong style="color:${cls}">${o}</strong> &nbsp; 收盘：<strong style="color:${cls}">${cl}</strong></div>`;
-              html += `<div>最高：<strong>${h}</strong> &nbsp; 最低：<strong>${l}</strong></div>`;
-            } else if (pt.seriesName !== '缠论笔' && pt.value !== undefined && pt.value !== null) {
-              const val = typeof pt.value === 'object' ? pt.value.value : pt.value;
-              if (val !== null && val !== undefined) {
-                html += `<div>${pt.marker}${pt.seriesName}：<strong>${val}</strong></div>`;
-              }
-            }
-          }
-          return html;
-        },
-      },
-      axisPointer: { link: [{ xAxisIndex: 'all' }] },
-      legend: {
-        top: 0,
-        left: 'center',
-        type: 'scroll',
-        itemWidth: isMob ? 14 : 25,
-        itemHeight: isMob ? 9 : 14,
-        textStyle: { color: labelCol, fontSize: isMob ? 10 : 12 },
-        pageTextStyle: { color: labelCol },
-        data: ['K线', '缠论笔', 'BOLL上轨', 'BOLL中轨', 'BOLL下轨', 'K值', 'D值', 'J值'],
-      },
-      grid: [
-        { left: gLeft, right: gRight, top: 46, bottom: '50.5%', show: true, borderColor: borderCol, borderWidth: 1, backgroundColor: bgCanvas },
-        { left: gLeft, right: gRight, top: '54.5%', height: '14.5%', show: true, borderColor: borderCol, borderWidth: 1, backgroundColor: bgSub },
-        { left: gLeft, right: gRight, top: '74.5%', height: '14.5%', show: true, borderColor: borderCol, borderWidth: 1, backgroundColor: bgSub },
-      ],
-      dataZoom: [
-        { type: 'inside', xAxisIndex: [0, 1, 2], start: zoomStart, end: zoomEnd, zoomOnMouseWheel: false },
-        { type: 'slider', xAxisIndex: [0, 1, 2], top: '93%', height: 22, start: zoomStart, end: zoomEnd, borderColor: borderCol, backgroundColor: bgSub, fillerColor: isDarkMode ? 'rgba(59,130,246,0.22)' : 'rgba(37,99,235,0.12)', textStyle: { color: labelCol, fontSize: 11 } },
-      ],
-      xAxis: [
-        { type: 'category', data: dates, boundaryGap: false, axisLine: { lineStyle: { color: axisCol } }, axisLabel: { show: false } },
-        { type: 'category', gridIndex: 1, data: dates, boundaryGap: false, axisLine: { lineStyle: { color: axisCol } }, axisLabel: { show: false } },
-        { type: 'category', gridIndex: 2, data: dates, boundaryGap: false, axisLine: { lineStyle: { color: axisCol } }, axisLabel: { color: labelCol, fontSize: 11 } },
-      ],
-      yAxis: [
-        { scale: true, splitLine: { lineStyle: { color: splitCol, type: 'dashed' } }, axisLabel: { color: labelCol, fontSize: 11 } },
-        { scale: true, gridIndex: 1, splitNumber: 2, splitLine: { lineStyle: { color: splitCol, type: 'dashed' } }, axisLabel: { color: labelCol, fontSize: 11 } },
-        { scale: true, gridIndex: 2, splitNumber: 3, splitLine: { lineStyle: { color: splitCol, type: 'dashed' } }, axisLabel: { color: labelCol, fontSize: 11 } },
-      ],
-      series: [
-        {
-          name: 'K线',
-          type: 'candlestick',
-          data: ohlc,
-          itemStyle: { color: upCol, color0: dnCol, borderColor: upCol, borderColor0: dnCol },
-          markArea: markAreas.length ? { silent: true, data: markAreas } : undefined,
-          markLine: markLines.length ? { symbol: 'none', data: markLines } : undefined,
-          markPoint: markPoints.length ? { data: markPoints } : undefined,
-        },
-        {
-          name: '缠论笔',
-          type: 'line',
-          data: strokeData,
-          symbol: 'circle',
-          symbolSize: 6,
-          lineStyle: { color: '#ea580c', width: 2, type: 'dashed' },
-          itemStyle: { color: '#ea580c' },
-        },
-        { name: 'BOLL上轨', type: 'line', data: bollUp, showSymbol: false, lineStyle: { width: 1.1, color: '#fb923c', opacity: 0.72 } },
-        { name: 'BOLL中轨', type: 'line', data: bollMid, showSymbol: false, lineStyle: { width: 1.2, color: '#0284c7', opacity: 0.78 } },
-        { name: 'BOLL下轨', type: 'line', data: bollDn, showSymbol: false, lineStyle: { width: 1.1, color: '#34d399', opacity: 0.72 } },
-        {
-          name: 'MACD柱',
-          type: 'bar',
-          xAxisIndex: 1,
-          yAxisIndex: 1,
-          data: hist.map((v) => ({ value: v, itemStyle: { color: v >= 0 ? upCol : dnCol } })),
-        },
-        { name: 'DIF', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: dif, showSymbol: false, lineStyle: { width: 1.2, color: '#f59e0b' } },
-        { name: 'DEA', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: dea, showSymbol: false, lineStyle: { width: 1.2, color: '#3b82f6' } },
-        { name: 'K值', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: kdjK, showSymbol: false, lineStyle: { width: 1.1, color: '#f59e0b' } },
-        { name: 'D值', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: kdjD, showSymbol: false, lineStyle: { width: 1.1, color: '#3b82f6' } },
-        {
-          name: 'J值',
-          type: 'line',
-          xAxisIndex: 2,
-          yAxisIndex: 2,
-          data: kdjJ,
-          showSymbol: false,
-          lineStyle: { width: 1.8, color: '#a855f7' },
-          markLine: {
-            symbol: 'none',
-            silent: true,
-            lineStyle: { color: splitCol, type: 'dashed', width: 1 },
-            label: { color: labelCol, fontSize: 10, position: isMob ? 'insideEndTop' : 'end', formatter: '{c}' },
-            data: [{ yAxis: 100 }, { yAxis: 0 }],
-          },
-        },
-      ],
-    });
-    chartInst.off('datazoom');
-    chartInst.on('datazoom', () => {
-      if (!chartInst || loadingMore.value || !hasMoreHistory.value) return;
-      const opt: any = chartInst.getOption();
-      const dz = opt?.dataZoom?.[0];
-      const st = typeof dz?.start === 'number' ? dz.start : 100;
-      const ed = typeof dz?.end === 'number' ? dz.end : 100;
-      // Trigger on-demand history expansion only when user zooms out / pans near left edge (start <= 15%)
-      if (st <= 15) {
-        if (zoomDebounce) clearTimeout(zoomDebounce);
-        zoomDebounce = setTimeout(() => {
-          if (!props.visible || loadingMore.value || curBarCount.value >= MAX_HISTORY_BARS) return;
-          curBarCount.value = MAX_HISTORY_BARS;
-          loadAndRender(true, { start: st, end: ed }, true);
-        }, 220);
-      }
-    });
   } catch (e) {
     if (!silentExpand) errMsg.value = '加载 K 线失败：' + (e instanceof Error ? e.message : String(e));
   } finally {
@@ -771,13 +546,13 @@ function handleKeydown(e: KeyboardEvent) {
 const dualMode = ref(false);
 const dayChartEl = ref<HTMLDivElement | null>(null);
 const dualDayBadge = ref('');
-let dayChart: echarts.ECharts | null = null;
+let dayChart: KLineChartInstance | null = null;
 
 function disposeDayChart() {
-  if (dayChart) {
-    dayChart.dispose();
-    dayChart = null;
+  if (dayChart && dayChartEl.value) {
+    disposeKLineChart(dayChartEl.value);
   }
+  dayChart = null;
 }
 
 async function renderDualDayChart() {
@@ -791,109 +566,13 @@ async function renderDualDayChart() {
     if (!dayChartEl.value) return;
     disposeDayChart();
     const isDk = Boolean(props.dark);
-    const bgCanvas = isDk ? '#0b1120' : '#ffffff';
-    const bgSub = isDk ? '#0f172a' : '#f8fafc';
-    const borderCol = isDk ? '#1e293b' : '#cbd5e1';
-    const splitCol = isDk ? '#1e293b' : '#e2e8f0';
-    const titleCol = isDk ? '#e2e8f0' : '#1e293b';
-    const labelCol = isDk ? '#94a3b8' : '#334155';
-    const axisCol = isDk ? '#334155' : '#94a3b8';
-    const upCol = isDk ? '#f87171' : '#dc2626';
-    const dnCol = isDk ? '#34d399' : '#059669';
-    dayChart = echarts.init(dayChartEl.value);
-    const zsBoxes = Array.isArray(ch.zs_boxes) ? ch.zs_boxes : [];
-    const zsAreas = zsBoxes.map((zb: any) => [
-      {
-        xAxis: zb.start_date,
-        yAxis: zb.zd,
-        itemStyle: { color: isDk ? 'rgba(59,130,246,0.18)' : 'rgba(37,99,235,0.11)', borderColor: isDk ? '#60a5fa' : '#2563eb', borderWidth: 1.5, borderType: 'dashed' },
-      },
-      { xAxis: zb.end_date, yAxis: zb.zg },
-    ]);
-    dayChart.setOption({
-      animation: false,
-      backgroundColor: bgCanvas,
-      title: [
-        { text: `日线 + BOLL(20,2) + 缠论中枢${dualDayBadge.value ? ` · ${dualDayBadge.value}` : ''}`, left: 54, top: 24, textStyle: { fontSize: 12, fontWeight: 700, color: titleCol } },
-        { text: 'MACD(12,26,9)', left: 54, top: '51%', textStyle: { fontSize: 12, fontWeight: 700, color: titleCol } },
-        { text: 'KDJ(9,3,3)', left: 54, top: '71%', textStyle: { fontSize: 12, fontWeight: 700, color: titleCol } },
-      ],
-      tooltip: {
-        trigger: 'axis',
-        axisPointer: { type: 'cross' },
-        backgroundColor: isDk ? 'rgba(15,23,42,0.96)' : 'rgba(255,255,255,0.96)',
-        borderColor: borderCol,
-        textStyle: { color: isDk ? '#f1f5f9' : '#0f172a', fontSize: 12 },
-      },
-      axisPointer: { link: [{ xAxisIndex: 'all' }] },
-      legend: {
-        top: 0,
-        left: 'center',
-        type: 'scroll',
-        textStyle: { color: labelCol, fontSize: 11 },
-        data: ['日K', '缠论笔', 'BOLL上轨', 'BOLL中轨', 'BOLL下轨', 'K值', 'D值', 'J值'],
-      },
-      grid: [
-        { left: 54, right: 16, top: 46, bottom: '50.5%', show: true, borderColor: borderCol, borderWidth: 1, backgroundColor: bgCanvas },
-        { left: 54, right: 16, top: '54.5%', height: '14.5%', show: true, borderColor: borderCol, borderWidth: 1, backgroundColor: bgSub },
-        { left: 54, right: 16, top: '74.5%', height: '14.5%', show: true, borderColor: borderCol, borderWidth: 1, backgroundColor: bgSub },
-      ],
-      dataZoom: [
-        { type: 'inside', xAxisIndex: [0, 1, 2], start: 35, end: 100 },
-        { type: 'slider', xAxisIndex: [0, 1, 2], top: '93%', height: 22, start: 35, end: 100, borderColor: borderCol, backgroundColor: bgSub, fillerColor: isDk ? 'rgba(59,130,246,0.22)' : 'rgba(37,99,235,0.12)', textStyle: { color: labelCol, fontSize: 11 } },
-      ],
-      xAxis: [
-        { type: 'category', data: ch.dates, boundaryGap: false, axisLine: { lineStyle: { color: axisCol } }, axisLabel: { show: false } },
-        { type: 'category', gridIndex: 1, data: ch.dates, boundaryGap: false, axisLine: { lineStyle: { color: axisCol } }, axisLabel: { show: false } },
-        { type: 'category', gridIndex: 2, data: ch.dates, boundaryGap: false, axisLine: { lineStyle: { color: axisCol } }, axisLabel: { color: labelCol, fontSize: 11 } },
-      ],
-      yAxis: [
-        { scale: true, splitLine: { lineStyle: { color: splitCol, type: 'dashed' } }, axisLabel: { color: labelCol, fontSize: 11 } },
-        { scale: true, gridIndex: 1, splitNumber: 2, splitLine: { lineStyle: { color: splitCol, type: 'dashed' } }, axisLabel: { color: labelCol, fontSize: 11 } },
-        { scale: true, gridIndex: 2, splitNumber: 3, splitLine: { lineStyle: { color: splitCol, type: 'dashed' } }, axisLabel: { color: labelCol, fontSize: 11 } },
-      ],
-      series: [
-        {
-          name: '日K',
-          type: 'candlestick',
-          data: ch.ohlc,
-          itemStyle: { color: upCol, color0: dnCol, borderColor: upCol, borderColor0: dnCol },
-          markArea: { silent: true, data: zsAreas },
-        },
-        {
-          name: '缠论笔',
-          type: 'line',
-          data: ch.stroke_points || [],
-          symbol: 'circle',
-          symbolSize: 6,
-          lineStyle: { color: '#ea580c', width: 2, type: 'dashed' },
-          itemStyle: { color: '#ea580c' },
-        },
-        { name: 'BOLL上轨', type: 'line', data: ch.boll_up || [], showSymbol: false, lineStyle: { width: 1.1, color: '#fb923c', opacity: 0.72 } },
-        { name: 'BOLL中轨', type: 'line', data: ch.boll_mid || [], showSymbol: false, lineStyle: { width: 1.2, color: '#0284c7', opacity: 0.78 } },
-        { name: 'BOLL下轨', type: 'line', data: ch.boll_dn || [], showSymbol: false, lineStyle: { width: 1.1, color: '#14b8a6', opacity: 0.72 } },
-        {
-          name: 'MACD柱',
-          type: 'bar',
-          xAxisIndex: 1,
-          yAxisIndex: 1,
-          data: (ch.hist || []).map((v: number) => ({ value: v, itemStyle: { color: v >= 0 ? upCol : dnCol } })),
-        },
-        { name: 'DIF', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: ch.dif || [], showSymbol: false, lineStyle: { color: '#2563eb', width: 1.3 } },
-        { name: 'DEA', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: ch.dea || [], showSymbol: false, lineStyle: { color: '#f59e0b', width: 1.3 } },
-        { name: 'K值', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: ch.kdj_k || [], showSymbol: false, lineStyle: { color: '#2563eb', width: 1.2 } },
-        { name: 'D值', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: ch.kdj_d || [], showSymbol: false, lineStyle: { color: '#f59e0b', width: 1.2 } },
-        {
-          name: 'J值',
-          type: 'line',
-          xAxisIndex: 2,
-          yAxisIndex: 2,
-          data: ch.kdj_j || [],
-          showSymbol: false,
-          lineStyle: { color: '#9333ea', width: 1.3 },
-          markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', width: 0.8, color: '#94a3b8' }, label: { show: false }, data: [{ yAxis: 80 }, { yAxis: 20 }] },
-        },
-      ],
+    const isMob = window.innerWidth <= 768;
+    dayChart = createChanKLineInstance(dayChartEl.value, isDk, isMob, 'day');
+    if (!dayChart) return;
+    applyChanDataAndOverlays(dayChart, ch, {
+      isDark: isDk,
+      isIndex: Boolean(props.stock.isIndex),
+      barSpace: isMob ? 6 : 8,
     });
   } catch {}
 }
@@ -947,14 +626,12 @@ watch(
         window.addEventListener('resize', handleResize);
         window.addEventListener('keydown', handleKeydown);
         window.addEventListener('popstate', handlePopstate);
-        nextTick(() => chartEl.value?.addEventListener('wheel', handleChartWheel, { passive: false }));
       }
     } else {
       document.documentElement.style.overflow = '';
       window.removeEventListener('resize', handleResize);
       window.removeEventListener('keydown', handleKeydown);
       window.removeEventListener('popstate', handlePopstate);
-      chartEl.value?.removeEventListener('wheel', handleChartWheel);
       disposeDayChart();
       disposeChart();
     }
@@ -966,7 +643,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', handleResize);
   window.removeEventListener('keydown', handleKeydown);
   window.removeEventListener('popstate', handlePopstate);
-  chartEl.value?.removeEventListener('wheel', handleChartWheel);
   disposeDayChart();
   disposeChart();
 });

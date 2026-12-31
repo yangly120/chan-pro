@@ -51,12 +51,12 @@
 
     <!-- Analytics Dashboard: Equity Curve + Signal Win-Rate Diagnostics -->
     <div v-if="trades.length" class="grid grid-cols-1 lg:grid-cols-12 gap-3">
-      <!-- Left: ECharts Cumulative Equity Curve -->
+      <!-- Left: Lightweight Interactive SVG Cumulative Equity Curve -->
       <div class="lg:col-span-7 bg-white dark:bg-[#0f172a] rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark flex flex-col">
         <div class="flex items-center justify-between gap-2 mb-2">
           <div>
             <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100">📈 账户累计收益曲线</h3>
-            <p class="text-[11px] text-slate-400">按平仓时间先后累计，悬停查看每笔交易贡献</p>
+            <p class="text-[11px] text-slate-400">按平仓时间先后累计，悬停或点击圆点查看每笔贡献</p>
           </div>
           <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-semibold">
             <button
@@ -69,7 +69,91 @@
             >累计复利(%)</button>
           </div>
         </div>
-        <div ref="equityEl" class="w-full h-[210px] sm:h-[230px]"></div>
+        <div class="relative w-full h-[210px] sm:h-[230px] select-none" @mouseleave="hoverEqIdx = null">
+          <svg v-if="equityChart.points.length" viewBox="0 0 600 220" preserveAspectRatio="none" class="w-full h-full overflow-visible">
+            <defs>
+              <linearGradient id="eqAreaGrad" x1="0" y1="0" x2="0" y2="1">
+                <stop offset="0%" :stop-color="equityChart.lineCol" stop-opacity="0.24" />
+                <stop offset="100%" :stop-color="equityChart.lineCol" stop-opacity="0.01" />
+              </linearGradient>
+            </defs>
+            <!-- Horizontal grid lines + Y-axis labels -->
+            <g v-for="(tk, i) in equityChart.yTicks" :key="`yt_${i}`">
+              <line x1="52" x2="588" :y1="tk.y" :y2="tk.y" :stroke="dark ? '#1e293b' : '#f1f5f9'" stroke-dasharray="3,3" stroke-width="1" />
+              <text x="46" :y="tk.y + 3" text-anchor="end" :fill="dark ? '#94a3b8' : '#64748b'" font-size="10" class="num-tabular">{{ tk.label }}</text>
+            </g>
+            <!-- Zero baseline -->
+            <line x1="52" x2="588" :y1="equityChart.zeroY" :y2="equityChart.zeroY" :stroke="dark ? '#475569' : '#94a3b8'" stroke-dasharray="4,3" stroke-width="1" opacity="0.65" />
+            <!-- Area & Line -->
+            <path :d="equityChart.areaPath" fill="url(#eqAreaGrad)" />
+            <path :d="equityChart.linePath" fill="none" :stroke="equityChart.lineCol" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            <!-- Active hover crosshair -->
+            <line
+              v-if="hoverEqIdx !== null && equityChart.points[hoverEqIdx]"
+              :x1="equityChart.points[hoverEqIdx].x"
+              :x2="equityChart.points[hoverEqIdx].x"
+              y1="14"
+              y2="190"
+              :stroke="dark ? '#64748b' : '#94a3b8'"
+              stroke-dasharray="3,3"
+              stroke-width="1"
+            />
+            <!-- Data points (with generous hit target) -->
+            <g v-for="(pt, idx) in equityChart.points" :key="`ep_${idx}`">
+              <circle
+                :cx="pt.x"
+                :cy="pt.y"
+                :r="hoverEqIdx === idx ? 5 : 3"
+                :fill="equityChart.lineCol"
+                :stroke="dark ? '#0f172a' : '#ffffff'"
+                stroke-width="1.5"
+              />
+              <circle
+                :cx="pt.x"
+                :cy="pt.y"
+                r="14"
+                fill="transparent"
+                class="cursor-pointer"
+                @mouseenter="hoverEqIdx = idx"
+                @click="hoverEqIdx = idx"
+              />
+            </g>
+            <!-- X-axis sparse labels -->
+            <text
+              v-for="(xl, i) in equityChart.xLabels"
+              :key="`xl_${i}`"
+              :x="xl.x"
+              y="208"
+              text-anchor="middle"
+              :fill="dark ? '#94a3b8' : '#64748b'"
+              font-size="10"
+            >{{ xl.label }}</text>
+          </svg>
+          <!-- Floating Tooltip -->
+          <div
+            v-if="hoverEqIdx !== null && equityChart.points[hoverEqIdx]"
+            class="absolute top-1.5 left-14 z-10 pointer-events-none rounded-lg border px-2.5 py-1.5 text-[11px] shadow-md backdrop-blur-sm num-tabular"
+            :class="dark ? 'bg-slate-900/95 border-slate-700 text-slate-100' : 'bg-white/95 border-slate-200 text-slate-800'"
+          >
+            <template v-if="equityChart.points[hoverEqIdx].trade">
+              <div class="font-bold">
+                {{ equityChart.points[hoverEqIdx].trade!.name }} ({{ equityChart.points[hoverEqIdx].trade!.code }}) · {{ equityChart.points[hoverEqIdx].trade!.sell_date }}
+              </div>
+              <div>
+                单笔：<b :class="equityChart.points[hoverEqIdx].trade!.pnl_pct >= 0 ? 'text-up' : 'text-down'">
+                  {{ fmtPct(equityChart.points[hoverEqIdx].trade!.pnl_pct) }} ({{ fmtAmt(equityChart.points[hoverEqIdx].trade!.pnl_amount) }}元)
+                </b>
+              </div>
+              <div>
+                累计{{ curveMode === 'amt' ? '净盈亏' : '复利' }}：<b>{{ curveMode === 'amt' ? `¥${fmtAmt(equityChart.points[hoverEqIdx].val)}` : fmtPct(equityChart.points[hoverEqIdx].val) }}</b>
+              </div>
+            </template>
+            <template v-else>
+              <div class="font-bold">初始基准</div>
+              <div>累计：<b>{{ curveMode === 'amt' ? '¥0' : '0.00%' }}</b></div>
+            </template>
+          </div>
+        </div>
       </div>
 
       <!-- Right: Signal / Exit Reason Win-Rate Diagnosis -->
@@ -444,8 +528,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue';
-import * as echarts from 'echarts';
+import { computed, reactive, ref } from 'vue';
 import { api, type TradeRecord } from '../services/api';
 import { calcTradingDays, fmtAmt, fmtPct, getBoardTag, todayStr } from '../utils/chan';
 
@@ -612,118 +695,71 @@ const signalBreakdown = computed(() => {
     .sort((a, b) => b.totalAmt - a.totalAmt);
 });
 
-// ECharts Cumulative Equity Curve
-const equityEl = ref<HTMLElement | null>(null);
+// Lightweight SVG Cumulative Equity Curve (zero-dependency)
 const curveMode = ref<'amt' | 'pct'>('amt');
-let equityChart: echarts.ECharts | null = null;
+const hoverEqIdx = ref<number | null>(null);
 
-function renderEquityChart() {
-  if (!equityEl.value || !props.trades.length) {
-    if (equityChart) { equityChart.dispose(); equityChart = null; }
-    return;
+const equityChart = computed(() => {
+  if (!props.trades.length) {
+    return { points: [] as Array<{ x: number; y: number; val: number; label: string; trade: TradeRecord | null }>, linePath: '', areaPath: '', yTicks: [] as Array<{ y: number; label: string }>, xLabels: [] as Array<{ x: number; label: string }>, zeroY: 102, lineCol: '#dc2626' };
   }
   const ordered = [...props.trades].sort((a, b) => String(a.sell_date || '').localeCompare(String(b.sell_date || '')));
-  const labels: string[] = ['初始'];
-  const values: number[] = [0];
-  const metas: Array<TradeRecord | null> = [null];
+  const raw: Array<{ val: number; label: string; trade: TradeRecord | null }> = [{ val: 0, label: '初始', trade: null }];
   let cumAmt = 0;
   let eq = 1.0;
-
   for (const t of ordered) {
     cumAmt += Number(t.pnl_amount) || 0;
     eq *= 1 + (Number(t.pnl_pct) || 0) / 100;
-    labels.push(`${String(t.sell_date || '').slice(5)} ${t.name}`);
-    values.push(curveMode.value === 'amt' ? Number(cumAmt.toFixed(0)) : Number(((eq - 1) * 100).toFixed(2)));
-    metas.push(t);
+    raw.push({
+      val: curveMode.value === 'amt' ? Number(cumAmt.toFixed(0)) : Number(((eq - 1) * 100).toFixed(2)),
+      label: String(t.sell_date || '').slice(5),
+      trade: t,
+    });
   }
-
-  if (!equityChart) equityChart = echarts.init(equityEl.value);
-  const isDark = Boolean(props.dark);
-  const finalVal = values[values.length - 1] ?? 0;
-  const lineCol = finalVal >= 0 ? (isDark ? '#f87171' : '#dc2626') : (isDark ? '#34d399' : '#059669');
-  const areaTop = finalVal >= 0 ? 'rgba(220,38,38,0.22)' : 'rgba(5,150,105,0.22)';
-  const areaBot = finalVal >= 0 ? 'rgba(220,38,38,0.01)' : 'rgba(5,150,105,0.01)';
-  const textCol = isDark ? '#94a3b8' : '#64748b';
-  const splitCol = isDark ? '#1e293b' : '#f1f5f9';
-
-  equityChart.setOption({
-    animation: true,
-    grid: { left: 54, right: 16, top: 14, bottom: 26 },
-    tooltip: {
-      trigger: 'axis',
-      backgroundColor: isDark ? 'rgba(15,23,42,0.96)' : 'rgba(255,255,255,0.96)',
-      borderColor: isDark ? '#334155' : '#e2e8f0',
-      textStyle: { color: isDark ? '#f1f5f9' : '#0f172a', fontSize: 12 },
-      formatter(params: any) {
-        const pt = Array.isArray(params) ? params[0] : params;
-        const idx = pt?.dataIndex ?? 0;
-        const tr = metas[idx];
-        const valStr = curveMode.value === 'amt' ? `¥${fmtAmt(pt.value)}` : fmtPct(pt.value);
-        if (!tr) return `<div><strong>初始基准</strong></div><div>累计：<strong>${valStr}</strong></div>`;
-        return (
-          `<div style="font-weight:700;margin-bottom:3px;">${tr.name} (${tr.code}) · ${tr.sell_date}</div>` +
-          `<div>单笔盈亏：<strong style="color:${tr.pnl_pct >= 0 ? '#dc2626' : '#059669'}">${fmtPct(tr.pnl_pct)} (${fmtAmt(tr.pnl_amount)}元)</strong></div>` +
-          `<div>累计${curveMode.value === 'amt' ? '净盈亏' : '复利'}：<strong>${valStr}</strong></div>`
-        );
-      },
-    },
-    xAxis: {
-      type: 'category',
-      data: labels,
-      boundaryGap: false,
-      axisLine: { lineStyle: { color: splitCol } },
-      axisLabel: { color: textCol, fontSize: 10, formatter: (v: string) => (v.length > 8 ? v.slice(0, 8) : v) },
-    },
-    yAxis: {
-      type: 'value',
-      splitLine: { lineStyle: { color: splitCol, type: 'dashed' } },
-      axisLabel: { color: textCol, fontSize: 10, formatter: (v: number) => (curveMode.value === 'amt' ? `¥${v}` : `${v}%`) },
-    },
-    series: [
-      {
-        type: 'line',
-        data: values,
-        smooth: 0.25,
-        symbol: 'circle',
-        symbolSize: 6,
-        lineStyle: { color: lineCol, width: 2.2 },
-        itemStyle: { color: lineCol },
-        areaStyle: {
-          color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-            { offset: 0, color: areaTop },
-            { offset: 1, color: areaBot },
-          ]),
-        },
-        markLine: {
-          silent: true,
-          symbol: 'none',
-          lineStyle: { color: textCol, type: 'dashed', width: 1, opacity: 0.5 },
-          data: [{ yAxis: 0 }],
-          label: { show: false },
-        },
-      },
-    ],
+  const vals = raw.map((r) => r.val);
+  let minV = Math.min(0, ...vals);
+  let maxV = Math.max(0, ...vals);
+  if (maxV - minV < 1e-6) {
+    maxV += 10;
+    minV -= 10;
+  } else {
+    const pad = (maxV - minV) * 0.12;
+    maxV += pad;
+    minV -= pad;
+  }
+  const left = 52;
+  const right = 588;
+  const top = 14;
+  const bottom = 190;
+  const w = right - left;
+  const h = bottom - top;
+  const toY = (v: number) => top + ((maxV - v) / (maxV - minV)) * h;
+  const points = raw.map((r, i) => ({
+    ...r,
+    x: raw.length > 1 ? left + (i / (raw.length - 1)) * w : left + w / 2,
+    y: toY(r.val),
+  }));
+  const linePath = points.map((p, i) => `${i === 0 ? 'M' : 'L'}${p.x.toFixed(1)},${p.y.toFixed(1)}`).join(' ');
+  const zeroY = toY(0);
+  const areaPath =
+    points.length > 1
+      ? `${linePath} L${points[points.length - 1].x.toFixed(1)},${bottom} L${points[0].x.toFixed(1)},${bottom} Z`
+      : '';
+  const yTicks = [0, 0.25, 0.5, 0.75, 1].map((r) => {
+    const v = maxV - r * (maxV - minV);
+    return {
+      y: top + r * h,
+      label: curveMode.value === 'amt' ? `¥${Math.round(v)}` : `${v.toFixed(1)}%`,
+    };
   });
-}
-
-function handleEquityResize() {
-  if (equityChart) equityChart.resize();
-}
-
-watch(
-  () => [props.trades, curveMode.value, props.dark],
-  () => nextTick(renderEquityChart),
-  { deep: true }
-);
-
-onMounted(() => {
-  window.addEventListener('resize', handleEquityResize);
-  nextTick(renderEquityChart);
-});
-
-onBeforeUnmount(() => {
-  window.removeEventListener('resize', handleEquityResize);
-  if (equityChart) { equityChart.dispose(); equityChart = null; }
+  const step = Math.max(1, Math.ceil(points.length / 6));
+  const xLabels = points
+    .filter((_, i) => i === 0 || i === points.length - 1 || i % step === 0)
+    .map((p) => ({ x: p.x, label: p.label }));
+  const finalVal = vals[vals.length - 1] ?? 0;
+  const isDark = Boolean(props.dark);
+  const lineCol = finalVal >= 0 ? (isDark ? '#f87171' : '#dc2626') : (isDark ? '#34d399' : '#059669');
+  return { points, linePath, areaPath, yTicks, xLabels, zeroY, lineCol };
 });
 
 const showModal = ref(false);
