@@ -237,7 +237,23 @@
               >
                 + 添加持仓
               </button>
-              <span class="hidden sm:inline text-xs text-slate-400">点击任意股票行查看缠论 K 线与 AI 诊股</span>
+              <span
+                v-if="sectorConcentration.top"
+                :title="sectorConcentration.detail"
+                :class="[
+                  'inline-flex items-center gap-1 text-xs px-2.5 py-1 rounded-lg border cursor-help',
+                  sectorConcentration.warn
+                    ? 'bg-amber-50 dark:bg-amber-950/40 text-amber-700 dark:text-amber-300 border-amber-200 dark:border-amber-800 font-semibold'
+                    : 'bg-slate-50 dark:bg-slate-800/60 text-slate-500 dark:text-slate-400 border-slate-200/80 dark:border-slate-700',
+                ]"
+              >
+                <template v-if="sectorConcentration.warn">
+                  ⚠️ 板块集中：{{ sectorConcentration.top.ind }} {{ sectorConcentration.top.count }}只 ({{ sectorConcentration.top.pct }}%)，注意同涨同跌
+                </template>
+                <template v-else>
+                  📊 行业均衡（最大：{{ sectorConcentration.top.ind }} {{ sectorConcentration.top.pct }}%）
+                </template>
+              </span>
             </div>
             <div class="flex items-center gap-2 text-xs">
               <span class="text-slate-400 hidden sm:inline">排序</span>
@@ -1417,6 +1433,26 @@ const holdingStats = computed(() => {
   todayPnl += todaySoldPnl;
   const totalPnlPct = costValue > 0 ? (holdingTotalPnl.value / costValue) * 100 : 0;
   return { marketValue, costValue, totalPnlPct, todayPnl, todaySoldPnl, todaySoldCount, upCount, downCount, dangerCount, warnCount, safeCount };
+});
+
+const sectorConcentration = computed(() => {
+  const byInd: Record<string, { count: number; mv: number }> = {};
+  let totalMv = 0;
+  for (const h of holdingRows.value) {
+    const ind = (h.industry || '').trim() || '其他';
+    const mv = (h.price || h.cost_price || 0) * (h.shares || 0);
+    if (!byInd[ind]) byInd[ind] = { count: 0, mv: 0 };
+    byInd[ind].count++;
+    byInd[ind].mv += mv;
+    totalMv += mv;
+  }
+  const list = Object.entries(byInd)
+    .map(([ind, v]) => ({ ind, count: v.count, pct: totalMv > 0 ? Math.round((v.mv / totalMv) * 100) : Math.round((v.count / Math.max(holdingRows.value.length, 1)) * 100) }))
+    .sort((a, b) => b.pct - a.pct || b.count - a.count);
+  const top = list[0] || null;
+  const warn = Boolean(top && (top.count >= 3 || (top.count >= 2 && top.pct >= 40)));
+  const detail = list.map((x) => `${x.ind} ${x.count}只(${x.pct}%)`).join(' · ');
+  return { top, warn, detail };
 });
 
 // Watchlist quick-add + filters + 7 pills
