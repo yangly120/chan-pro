@@ -810,19 +810,23 @@ async function renderDualDayChart() {
       tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
       axisPointer: { link: [{ xAxisIndex: 'all' }] },
       grid: [
-        { left: '8%', right: '3%', top: '8%', height: '58%' },
-        { left: '8%', right: '3%', top: '72%', height: '20%' },
+        { left: '8%', right: '3%', top: '7%', height: '50%' },
+        { left: '8%', right: '3%', top: '60%', height: '14%' },
+        { left: '8%', right: '3%', top: '77%', height: '14%' },
       ],
       xAxis: [
         { type: 'category', data: ch.dates, boundaryGap: true, axisLine: { lineStyle: { color: isDk ? '#334155' : '#cbd5e1' } }, axisLabel: { show: false } },
-        { type: 'category', gridIndex: 1, data: ch.dates, boundaryGap: true, axisLine: { lineStyle: { color: isDk ? '#334155' : '#cbd5e1' } }, axisLabel: { color: isDk ? '#94a3b8' : '#64748b', fontSize: 10 } },
+        { type: 'category', gridIndex: 1, data: ch.dates, boundaryGap: true, axisLine: { lineStyle: { color: isDk ? '#334155' : '#cbd5e1' } }, axisLabel: { show: false } },
+        { type: 'category', gridIndex: 2, data: ch.dates, boundaryGap: true, axisLine: { lineStyle: { color: isDk ? '#334155' : '#cbd5e1' } }, axisLabel: { color: isDk ? '#94a3b8' : '#64748b', fontSize: 10 } },
       ],
       yAxis: [
         { scale: true, splitLine: { lineStyle: { color: isDk ? '#1e293b' : '#f1f5f9' } }, axisLabel: { color: isDk ? '#94a3b8' : '#64748b', fontSize: 10 } },
         { scale: true, gridIndex: 1, splitNumber: 2, splitLine: { show: false }, axisLabel: { show: false } },
+        { scale: true, gridIndex: 2, splitNumber: 2, splitLine: { lineStyle: { color: isDk ? '#1e293b' : '#f1f5f9', type: 'dashed' } }, axisLabel: { color: isDk ? '#94a3b8' : '#64748b', fontSize: 9 } },
       ],
       dataZoom: [
-        { type: 'inside', xAxisIndex: [0, 1], start: 35, end: 100 },
+        { type: 'inside', xAxisIndex: [0, 1, 2], start: 35, end: 100 },
+        { type: 'slider', xAxisIndex: [0, 1, 2], start: 35, end: 100, height: 14, bottom: 2 },
       ],
       series: [
         {
@@ -832,6 +836,9 @@ async function renderDualDayChart() {
           itemStyle: { color: '#ef4444', color0: '#10b981', borderColor: '#ef4444', borderColor0: '#10b981' },
           markArea: { silent: true, data: zsAreas },
         },
+        { name: 'BOLL上', type: 'line', data: ch.boll_up || [], symbol: 'none', lineStyle: { color: '#a855f7', width: 1, type: 'dotted', opacity: 0.7 } },
+        { name: 'BOLL中', type: 'line', data: ch.boll_mid || [], symbol: 'none', lineStyle: { color: '#64748b', width: 1, opacity: 0.65 } },
+        { name: 'BOLL下', type: 'line', data: ch.boll_dn || [], symbol: 'none', lineStyle: { color: '#14b8a6', width: 1, type: 'dotted', opacity: 0.7 } },
         {
           name: '笔',
           type: 'line',
@@ -851,6 +858,18 @@ async function renderDualDayChart() {
         },
         { name: 'DIF', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: ch.dif || [], symbol: 'none', lineStyle: { color: '#2563eb', width: 1.2 } },
         { name: 'DEA', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: ch.dea || [], symbol: 'none', lineStyle: { color: '#f59e0b', width: 1.2 } },
+        { name: 'K', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: ch.kdj_k || [], symbol: 'none', lineStyle: { color: '#9333ea', width: 1.2 } },
+        { name: 'D', type: 'line', xAxisIndex: 2, yAxisIndex: 2, data: ch.kdj_d || [], symbol: 'none', lineStyle: { color: '#f59e0b', width: 1.2 } },
+        {
+          name: 'J',
+          type: 'line',
+          xAxisIndex: 2,
+          yAxisIndex: 2,
+          data: ch.kdj_j || [],
+          symbol: 'none',
+          lineStyle: { color: '#2563eb', width: 1.3 },
+          markLine: { silent: true, symbol: 'none', lineStyle: { type: 'dashed', width: 0.8, color: '#94a3b8' }, label: { show: false }, data: [{ yAxis: 80 }, { yAxis: 20 }] },
+        },
       ],
     });
   } catch {}
