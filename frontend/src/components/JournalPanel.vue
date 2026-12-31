@@ -58,15 +58,15 @@
             <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100">📈 账户累计收益曲线</h3>
             <p class="text-[11px] text-slate-400">按平仓时间先后累计，悬停或点击圆点查看每笔贡献</p>
           </div>
-          <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-semibold">
+          <div class="inline-flex rounded-lg bg-slate-100 dark:bg-slate-800 p-0.5 text-[11px] font-semibold shrink-0">
             <button
               @click="curveMode = 'amt'"
-              :class="['px-2.5 py-1 rounded-md transition', curveMode === 'amt' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm' : 'text-slate-500 dark:text-slate-400']"
-            >累计金额(元)</button>
+              :class="['px-2 sm:px-2.5 py-1 rounded-md transition whitespace-nowrap', curveMode === 'amt' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm' : 'text-slate-500 dark:text-slate-400']"
+            >累计金额</button>
             <button
               @click="curveMode = 'pct'"
-              :class="['px-2.5 py-1 rounded-md transition', curveMode === 'pct' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm' : 'text-slate-500 dark:text-slate-400']"
-            >累计复利(%)</button>
+              :class="['px-2 sm:px-2.5 py-1 rounded-md transition whitespace-nowrap', curveMode === 'pct' ? 'bg-white dark:bg-slate-700 text-blue-600 dark:text-blue-300 shadow-sm' : 'text-slate-500 dark:text-slate-400']"
+            >累计复利</button>
           </div>
         </div>
         <div class="relative w-full h-[210px] sm:h-[230px] select-none" @mouseleave="hoverEqIdx = null">
@@ -747,9 +747,10 @@ const equityChart = computed(() => {
       : '';
   const yTicks = [0, 0.25, 0.5, 0.75, 1].map((r) => {
     const v = maxV - r * (maxV - minV);
+    const rv = Math.round(v);
     return {
       y: top + r * h,
-      label: curveMode.value === 'amt' ? `¥${Math.round(v)}` : `${v.toFixed(1)}%`,
+      label: curveMode.value === 'amt' ? (rv < 0 ? `-¥${Math.abs(rv)}` : `¥${rv}`) : `${v.toFixed(1)}%`,
     };
   });
   const step = Math.max(1, Math.ceil(points.length / 6));

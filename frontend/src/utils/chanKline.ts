@@ -2,6 +2,8 @@ import {
   init,
   dispose,
   registerIndicator,
+  ActionType,
+  DomPosition,
   LineType,
   PolygonType,
   TooltipShowRule,
@@ -228,6 +230,10 @@ export function parseBarTimestamp(raw: string, fallbackIdx: number): number {
   return Date.now() - (1000 - fallbackIdx) * 86400_000;
 }
 
+function solidLine(color: string, size = 1.2) {
+  return { style: LineType.Solid, smooth: false, size, color, dashedValue: [2, 2] };
+}
+
 export function buildKLineStyles(isDark: boolean, isMobile: boolean): DeepPartial<Styles> {
   const upCol = isDark ? '#f87171' : '#dc2626';
   const dnCol = isDark ? '#34d399' : '#059669';
@@ -282,16 +288,24 @@ export function buildKLineStyles(isDark: boolean, isMobile: boolean): DeepPartia
     indicator: {
       ohlc: { upColor: upCol, downColor: dnCol, noChangeColor: '#94a3b8' },
       bars: [
-        { style: PolygonType.Fill, borderStyle: LineType.Solid, upColor: upCol, downColor: dnCol, noChangeColor: '#94a3b8' },
+        {
+          style: PolygonType.Fill,
+          borderStyle: LineType.Solid,
+          borderSize: 1,
+          borderDashedValue: [2, 2],
+          upColor: upCol,
+          downColor: dnCol,
+          noChangeColor: '#94a3b8',
+        },
       ],
       lines: [
-        { style: LineType.Solid, smooth: false, size: 1.2, color: '#fb923c' },
-        { style: LineType.Solid, smooth: false, size: 1.3, color: '#0284c7' },
-        { style: LineType.Solid, smooth: false, size: 1.2, color: '#a855f7' },
-        { style: LineType.Solid, smooth: false, size: 1.2, color: '#34d399' },
+        solidLine('#fb923c', 1.2),
+        solidLine('#0284c7', 1.3),
+        solidLine('#a855f7', 1.2),
+        solidLine('#34d399', 1.2),
       ],
       tooltip: {
-        showRule: TooltipShowRule.Always,
+        showRule: isMobile ? TooltipShowRule.FollowCross : TooltipShowRule.Always,
         text: {
           size: isMobile ? 10 : 11,
           color: isDark ? '#cbd5e1' : '#475569',
@@ -383,7 +397,36 @@ export function createChanKLineInstance(
   if (!chart) return null;
 
   chart.setPriceVolumePrecision(2, 0);
-  chart.setOffsetRightDistance(isMobile ? 20 : 48);
+  const rightGap = isMobile ? 10 : 18;
+  const maxRight = isMobile ? 12 : 20;
+  chart.setOffsetRightDistance(rightGap);
+  chart.setMaxOffsetLeftDistance(isMobile ? 12 : 20);
+  chart.setMaxOffsetRightDistance(maxRight);
+
+  // Keep the latest bar pinned to the right edge when zooming out, and never zoom narrower than full width
+  let clampingZoom = false;
+  chart.subscribeAction(ActionType.OnZoom, () => {
+    if (clampingZoom) return;
+    const list = chart.getDataList();
+    if (!list.length) return;
+    const size = chart.getSize('candle_pane', DomPosition.Main);
+    if (!size || size.width <= 0) return;
+
+    clampingZoom = true;
+    try {
+      const usableW = Math.max(100, size.width - rightGap);
+      const minBarSpace = usableW / list.length;
+      if (chart.getBarSpace() < minBarSpace) {
+        chart.setBarSpace(minBarSpace);
+      }
+      const pt = chart.convertToPixel({ dataIndex: list.length - 1 }, { paneId: 'candle_pane' }) as { x?: number };
+      if (typeof pt?.x === 'number' && pt.x < size.width - maxRight - 4) {
+        chart.scrollToRealTime(0);
+      }
+    } finally {
+      clampingZoom = false;
+    }
+  });
 
   // Main pane: BOLL(20, 2) + non-interactive CHAN_STRUCT layer
   chart.createIndicator(
@@ -392,9 +435,9 @@ export function createChanKLineInstance(
       calcParams: [20, 2],
       styles: {
         lines: [
-          { color: '#fb923c', size: 1.1 },
-          { color: '#0284c7', size: 1.2 },
-          { color: '#34d399', size: 1.1 },
+          solidLine('#fb923c', 1.1),
+          solidLine('#0284c7', 1.2),
+          solidLine('#34d399', 1.1),
         ],
       },
     },
@@ -419,8 +462,8 @@ export function createChanKLineInstance(
       calcParams: [12, 26, 9],
       styles: {
         lines: [
-          { color: '#f59e0b', size: 1.2 },
-          { color: '#3b82f6', size: 1.2 },
+          solidLine('#f59e0b', 1.2),
+          solidLine('#3b82f6', 1.2),
         ],
       },
     },
@@ -435,9 +478,9 @@ export function createChanKLineInstance(
       calcParams: [9, 3, 3],
       styles: {
         lines: [
-          { color: '#f59e0b', size: 1.1 },
-          { color: '#3b82f6', size: 1.1 },
-          { color: '#a855f7', size: 1.5 },
+          solidLine('#f59e0b', 1.1),
+          solidLine('#3b82f6', 1.1),
+          solidLine('#a855f7', 1.5),
         ],
       },
     },
@@ -470,7 +513,10 @@ export function applyChanDataAndOverlays(
     const row = ohlc[i];
     if (!Array.isArray(row) || row.length < 4) continue;
     const [open, close, low, high] = row;
-    const rawDate = fullDates[i] || dates[i] || '';
+    const datePart = fullDates[i] || '';
+    const shortPart = dates[i] || '';
+    const timeMatch = shortPart.match(/(\d{1,2}:\d{2})/);
+    const rawDate = datePart && timeMatch && !datePart.includes(':') ? `${datePart} ${timeMatch[1]}` : (datePart || shortPart);
     const ts = parseBarTimestamp(rawDate, i);
     const barIdx = klineList.length;
     if (dates[i]) dateToIdx.set(dates[i], barIdx);

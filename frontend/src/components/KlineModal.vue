@@ -230,13 +230,6 @@
           <span class="inline-block w-2.5 h-2.5 border-2 border-blue-500 border-t-transparent rounded-full animate-spin"></span>
           正在动态加载更多历史 K 线与中枢...
         </div>
-        <div
-          v-else-if="loadedBars > 0 && !loading && !errMsg"
-          class="absolute top-2.5 right-4 z-20 text-[10px] px-2 py-0.5 rounded-full pointer-events-none select-none num-tabular"
-          :class="dark ? 'bg-slate-800/80 text-slate-400' : 'bg-slate-100/85 text-slate-500'"
-        >
-          {{ loadedBars }}根K线{{ hasMoreHistory ? ' · 左拖/缩小加载更多' : ' · 已全量加载' }}
-        </div>
         <div v-if="errMsg" class="absolute inset-0 z-10 flex items-center justify-center text-red-500 text-sm px-4 text-center" :class="dark ? 'bg-[#0b1120]/90' : 'bg-white/90'">
           {{ errMsg }}
         </div>
