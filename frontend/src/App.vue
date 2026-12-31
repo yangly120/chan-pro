@@ -196,6 +196,9 @@
               </div>
               <div class="text-[11px] text-slate-400 num-tabular mt-1">
                 涨 <span class="text-up font-bold">{{ holdingStats.upCount }}</span> / 跌 <span class="text-down font-bold">{{ holdingStats.downCount }}</span>
+                <span v-if="holdingStats.todaySoldCount > 0" class="ml-1.5">
+                  · 含今日卖出 <span :class="holdingStats.todaySoldPnl >= 0 ? 'text-up font-semibold' : 'text-down font-semibold'">{{ holdingStats.todaySoldPnl >= 0 ? '+' : '' }}¥{{ fmtAmt(holdingStats.todaySoldPnl) }}</span>
+                </span>
               </div>
             </div>
 
@@ -1257,9 +1260,12 @@ const holdingTotalPnl = computed(() =>
 );
 
 const holdingStats = computed(() => {
+  const today = todayStr();
   let marketValue = 0;
   let costValue = 0;
   let todayPnl = 0;
+  let todaySoldPnl = 0;
+  let todaySoldCount = 0;
   let upCount = 0;
   let downCount = 0;
   let dangerCount = 0;
@@ -1271,8 +1277,9 @@ const holdingStats = computed(() => {
     const cp = h.cost_price || 0;
     if (px > 0 && sh > 0) {
       marketValue += px * sh;
-      const prevClose = px / (1 + (h.pct || 0) / 100);
-      todayPnl += (px - prevClose) * sh;
+      const boughtToday = String(h.created_at || '').slice(0, 10) === today && cp > 0;
+      const refPx = boughtToday ? cp : px / (1 + (h.pct || 0) / 100);
+      todayPnl += (px - refPx) * sh;
     }
     if (cp > 0 && sh > 0) costValue += cp * sh;
     if (h.pct > 0) upCount++;
@@ -1282,8 +1289,27 @@ const holdingStats = computed(() => {
     else if (lv === 'warn') warnCount++;
     else if (lv === 'safe') safeCount++;
   }
+  for (const t of trades.value) {
+    if (String(t.sell_date || '').slice(0, 10) !== today) continue;
+    const sh = Number(t.shares) || 0;
+    const sp = Number(t.sell_price) || 0;
+    if (sh <= 0 || sp <= 0) continue;
+    todaySoldCount++;
+    if (String(t.buy_date || '').slice(0, 10) === today && Number(t.buy_price) > 0) {
+      todaySoldPnl += (sp - Number(t.buy_price)) * sh;
+    } else {
+      const live = signalMap[t.code];
+      if (live && live.price > 0) {
+        const prevClose = live.price / (1 + (live.pct || 0) / 100);
+        todaySoldPnl += (sp - prevClose) * sh;
+      } else {
+        todaySoldPnl += Number(t.pnl_amount) || 0;
+      }
+    }
+  }
+  todayPnl += todaySoldPnl;
   const totalPnlPct = costValue > 0 ? (holdingTotalPnl.value / costValue) * 100 : 0;
-  return { marketValue, costValue, totalPnlPct, todayPnl, upCount, downCount, dangerCount, warnCount, safeCount };
+  return { marketValue, costValue, totalPnlPct, todayPnl, todaySoldPnl, todaySoldCount, upCount, downCount, dangerCount, warnCount, safeCount };
 });
 
 // Watchlist quick-add + filters + 7 pills
@@ -1471,10 +1497,25 @@ async function refreshAll(_full = false) {
   if (refreshing.value) return;
   refreshing.value = true;
   try {
-    const allTargets = [
-      ...holdings.value.map((h) => ({ code: h.code, cost_price: h.cost_price, industry: h.industry })),
-      ...watchlist.value.filter((w) => !holdings.value.some((h) => h.code === w.code)).map((w) => ({ code: w.code, industry: w.industry })),
-    ];
+    const seen = new Set<string>();
+    const allTargets: Array<{ code: string; cost_price?: number; industry?: string }> = [];
+    for (const h of holdings.value) {
+      seen.add(h.code);
+      allTargets.push({ code: h.code, cost_price: h.cost_price, industry: h.industry });
+    }
+    for (const w of watchlist.value) {
+      if (!seen.has(w.code)) {
+        seen.add(w.code);
+        allTargets.push({ code: w.code, industry: w.industry });
+      }
+    }
+    const today = todayStr();
+    for (const t of trades.value) {
+      if (String(t.sell_date || '').slice(0, 10) === today && !seen.has(t.code)) {
+        seen.add(t.code);
+        allTargets.push({ code: t.code, industry: t.industry });
+      }
+    }
     await Promise.all([refreshMarketHeader(), analyzeCodes(allTargets)]);
   } finally {
     refreshing.value = false;
