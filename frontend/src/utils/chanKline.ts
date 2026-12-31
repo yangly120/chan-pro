@@ -274,13 +274,30 @@ export function buildKLineStyles(isDark: boolean, isMobile: boolean): DeepPartia
         },
       },
       tooltip: {
-        showRule: isMobile ? TooltipShowRule.FollowCross : TooltipShowRule.Always,
+        showRule: TooltipShowRule.Always,
+        custom: ({ current }) => {
+          if (!current) return [];
+          const d = new Date(current.timestamp);
+          const mo = String(d.getMonth() + 1).padStart(2, '0');
+          const da = String(d.getDate()).padStart(2, '0');
+          const hh = String(d.getHours()).padStart(2, '0');
+          const mm = String(d.getMinutes()).padStart(2, '0');
+          const tStr = hh === '15' && mm === '00' ? `${mo}-${da}` : `${mo}-${da} ${hh}:${mm}`;
+          const col = current.close >= current.open ? upCol : dnCol;
+          return [
+            { title: '', value: tStr },
+            { title: '开:', value: { text: current.open.toFixed(2), color: col } },
+            { title: '高:', value: { text: current.high.toFixed(2), color: col } },
+            { title: '低:', value: { text: current.low.toFixed(2), color: col } },
+            { title: '收:', value: { text: current.close.toFixed(2), color: col } },
+          ];
+        },
         text: {
-          size: isMobile ? 10 : 11,
+          size: isMobile ? 9 : 11,
           color: isDark ? '#cbd5e1' : '#334155',
-          marginLeft: 6,
-          marginTop: 4,
-          marginRight: 6,
+          marginLeft: isMobile ? 4 : 6,
+          marginTop: isMobile ? 2 : 4,
+          marginRight: isMobile ? 4 : 6,
           marginBottom: 2,
         },
       },
@@ -305,13 +322,14 @@ export function buildKLineStyles(isDark: boolean, isMobile: boolean): DeepPartia
         solidLine('#34d399', 1.2),
       ],
       tooltip: {
-        showRule: isMobile ? TooltipShowRule.FollowCross : TooltipShowRule.Always,
+        showRule: TooltipShowRule.Always,
+        showParams: !isMobile,
         text: {
-          size: isMobile ? 10 : 11,
+          size: isMobile ? 9 : 11,
           color: isDark ? '#cbd5e1' : '#475569',
-          marginLeft: 6,
-          marginTop: 3,
-          marginRight: 6,
+          marginLeft: isMobile ? 4 : 6,
+          marginTop: isMobile ? 2 : 3,
+          marginRight: isMobile ? 4 : 6,
           marginBottom: 2,
         },
       },
