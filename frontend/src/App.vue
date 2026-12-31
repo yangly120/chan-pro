@@ -172,17 +172,17 @@
             <div class="bg-white dark:bg-[#0f172a] rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark flex flex-col justify-between">
               <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">总持仓市值</div>
               <div class="text-lg sm:text-xl font-extrabold text-slate-900 dark:text-slate-100 num-tabular mt-1">
-                ¥{{ fmtAmt(holdingStats.marketValue) }}
+                ¥{{ Math.round(holdingStats.marketValue).toLocaleString() }}
               </div>
               <div class="text-[11px] text-slate-400 num-tabular mt-1 truncate">
-                {{ holdings.length }} 只标的 · 成本 ¥{{ fmtAmt(holdingStats.costValue) }}
+                {{ holdings.length }} 只标的 · 成本 ¥{{ Math.round(holdingStats.costValue).toLocaleString() }}
               </div>
             </div>
 
             <div class="bg-white dark:bg-[#0f172a] rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark flex flex-col justify-between">
               <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">累计浮盈亏</div>
               <div class="text-lg sm:text-xl font-extrabold num-tabular mt-1" :class="holdingTotalPnl >= 0 ? 'text-up' : 'text-down'">
-                {{ holdingTotalPnl >= 0 ? '+' : '' }}¥{{ fmtAmt(holdingTotalPnl) }}
+                {{ holdingTotalPnl >= 0 ? '+¥' : '-¥' }}{{ Math.abs(holdingTotalPnl).toFixed(2) }}
               </div>
               <div class="text-[11px] num-tabular mt-1" :class="holdingStats.totalPnlPct >= 0 ? 'text-up' : 'text-down'">
                 总收益率 {{ fmtPct(holdingStats.totalPnlPct) }}
@@ -192,12 +192,12 @@
             <div class="bg-white dark:bg-[#0f172a] rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark flex flex-col justify-between">
               <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400">今日预估盈亏</div>
               <div class="text-lg sm:text-xl font-extrabold num-tabular mt-1" :class="holdingStats.todayPnl >= 0 ? 'text-up' : 'text-down'">
-                {{ holdingStats.todayPnl >= 0 ? '+' : '' }}¥{{ fmtAmt(holdingStats.todayPnl) }}
+                {{ holdingStats.todayPnl >= 0 ? '+¥' : '-¥' }}{{ Math.abs(holdingStats.todayPnl).toFixed(2) }}
               </div>
               <div class="text-[11px] text-slate-400 num-tabular mt-1">
                 涨 <span class="text-up font-bold">{{ holdingStats.upCount }}</span> / 跌 <span class="text-down font-bold">{{ holdingStats.downCount }}</span>
                 <span v-if="holdingStats.todaySoldCount > 0" class="ml-1.5">
-                  · 含今日卖出 <span :class="holdingStats.todaySoldPnl >= 0 ? 'text-up font-semibold' : 'text-down font-semibold'">{{ holdingStats.todaySoldPnl >= 0 ? '+' : '' }}¥{{ fmtAmt(holdingStats.todaySoldPnl) }}</span>
+                  · 含今日卖出 <span :class="holdingStats.todaySoldPnl >= 0 ? 'text-up font-semibold' : 'text-down font-semibold'">{{ holdingStats.todaySoldPnl >= 0 ? '+¥' : '-¥' }}{{ Math.abs(holdingStats.todaySoldPnl).toFixed(2) }}</span>
                 </span>
               </div>
             </div>
@@ -1153,7 +1153,7 @@ const holdingCodeSet = computed(() => new Set(holdings.value.map((h) => h.code))
 const watchCodeSet = computed(() => new Set(watchlist.value.map((w) => w.code)));
 
 // Live signal cache keyed by code
-const signalMap = reactive<Record<string, { sig: any; score: number | null; scoreDetail: string; price: number; pct: number; amount_yi: number; ind: string }>>({});
+const signalMap = reactive<Record<string, { sig: any; score: number | null; scoreDetail: string; price: number; prev_close?: number; pct: number; amount_yi: number; ind: string }>>({});
 const toastMsg = ref('');
 let toastTimer: ReturnType<typeof setTimeout> | null = null;
 function showToast(msg: string) {
@@ -1283,7 +1283,8 @@ const holdingStats = computed(() => {
     if (px > 0 && sh > 0) {
       marketValue += px * sh;
       const boughtToday = String(h.created_at || '').slice(0, 10) === today && cp > 0;
-      const refPx = boughtToday ? cp : px / (1 + (h.pct || 0) / 100);
+      const livePrev = Number(signalMap[h.code]?.prev_close || 0);
+      const refPx = boughtToday ? cp : (livePrev > 0 ? livePrev : px / (1 + (h.pct || 0) / 100));
       todayPnl += (px - refPx) * sh;
     }
     if (cp > 0 && sh > 0) costValue += cp * sh;
@@ -1305,7 +1306,7 @@ const holdingStats = computed(() => {
     } else {
       const live = signalMap[t.code];
       if (live && live.price > 0) {
-        const prevClose = live.price / (1 + (live.pct || 0) / 100);
+        const prevClose = Number(live.prev_close || 0) > 0 ? Number(live.prev_close) : live.price / (1 + (live.pct || 0) / 100);
         todaySoldPnl += (sp - prevClose) * sh;
       } else {
         todaySoldPnl += Number(t.pnl_amount) || 0;

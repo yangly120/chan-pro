@@ -79,6 +79,7 @@ async def fetch_quotes_dict(symbols_or_codes: list[str], is_raw_symbol: bool = F
                 continue
             try:
                 price = float(p[3])
+                prev_close = float(p[4]) if len(p) > 4 and p[4] else 0.0
                 pct = float(p[32])
                 amt_wan = float(p[37]) if p[37] else 0.0
                 mcap = float(p[45]) if len(p) > 45 and p[45] else 0.0
@@ -90,6 +91,7 @@ async def fetch_quotes_dict(symbols_or_codes: list[str], is_raw_symbol: bool = F
                     "code": code,
                     "name": p[1] or code,
                     "price": price,
+                    "prev_close": prev_close,
                     "pct_chg": pct,
                     "amount_yi": round(amt_wan / 10000.0, 2),
                     "mcap_yi": round(mcap, 1),
@@ -334,6 +336,7 @@ async def analyze_stocks_batch(items: list[dict[str, Any]], period: str = "m30")
             if not a:
                 results[code] = {
                     "price": q.get("price", 0),
+                    "prev_close": q.get("prev_close", 0),
                     "pct": q.get("pct_chg", 0),
                     "amount_yi": q.get("amount_yi", 0),
                     "ind": ind,
@@ -389,6 +392,7 @@ async def analyze_stocks_batch(items: list[dict[str, Any]], period: str = "m30")
                 a["continuation_score"] = cont["score"]
             results[code] = {
                 "price": q.get("price") or a["price"],
+                "prev_close": q.get("prev_close", 0),
                 "pct": q.get("pct_chg", 0),
                 "amount_yi": q.get("amount_yi", 0),
                 "ind": ind,
