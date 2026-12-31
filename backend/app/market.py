@@ -6,7 +6,7 @@ from typing import Any
 
 import httpx
 
-from .chan_core import analyze_chan_full, calc_continuation_indicator, calc_tech_score
+from .chan_core import analyze_chan_full, calc_continuation_indicator, calc_holding_trailing_stop, calc_tech_score
 from .monitor import to_symbol
 from .screener import _build_sector_kline, _fetch_all_quotes, _sector_chan_cache, load_stock_list
 
@@ -369,6 +369,17 @@ async def analyze_stocks_batch(items: list[dict[str, Any]], period: str = "m30")
             sec_tag = await get_sector_tag_for_industry(ind, period, non_blocking=True) if ind else ""
             if sec_tag:
                 a["sector_chan_tag"] = sec_tag
+
+            if cost_price > 0 and d_bars:
+                live_px = float(q.get("price") or a["price"] or 0)
+                tinfo = calc_holding_trailing_stop(d_bars, cost_price, live_px, str(it.get("buy_date") or ""))
+                if tinfo:
+                    a["trail_info"] = tinfo
+                    eff_stop = tinfo.get("trail_stop_px") or tinfo.get("be_stop_px") or 0
+                    if eff_stop and eff_stop > float(a.get("stop_loss_px") or 0):
+                        a["stop_loss_px"] = eff_stop
+                    if tinfo.get("trail_triggered") or tinfo.get("be_triggered"):
+                        a["sell_level"] = "danger"
 
             sc = calc_tech_score(a, daily_tag, sec_tag, code)
             cont = calc_continuation_indicator(a, code, sec_tag)

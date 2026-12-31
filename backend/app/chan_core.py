@@ -202,6 +202,43 @@ def calc_continuation_indicator(a: dict[str, Any] | None, code: str = "", sector
     return {"score": cnt, "tag": tag, "detail": detail}
 
 
+def calc_holding_trailing_stop(
+    d_bars: list[dict[str, Any]],
+    cost_price: float,
+    cur_px: float,
+    buy_date: str = "",
+) -> dict[str, Any] | None:
+    """
+    Compute exact V3.5 S1 trailing TP / breakeven stop price from holding peak since buy_date:
+      - peak_pct >= 8%: trailing stop = peak_px * 0.95 (triggered when cur_px <= trail_stop_px)
+      - peak_pct >= 3%: breakeven stop = cost_price * 1.005 (triggered when cur_px <= be_stop_px)
+    """
+    if cost_price <= 0 or cur_px <= 0:
+        return None
+    bday = str(buy_date or "").strip()[:10]
+    since = [b for b in (d_bars or []) if str(b.get("date") or "")[:10] >= bday] if bday else (d_bars[-20:] if d_bars else [])
+    if not since:
+        since = d_bars[-5:] if d_bars else []
+    peak_px = max(cur_px, max((float(b.get("high") or 0) for b in since), default=cur_px))
+    peak_pct = _r((peak_px / cost_price - 1.0) * 100.0, 2)
+    dd_pct = _r(((peak_px - cur_px) / peak_px) * 100.0, 2) if peak_px > 0 else 0.0
+
+    trail_stop_px = _r(peak_px * 0.95, 2) if peak_pct >= 8.0 else None
+    trail_triggered = bool(trail_stop_px is not None and (cur_px <= trail_stop_px or dd_pct >= 5.0))
+    be_stop_px = _r(cost_price * 1.005, 2) if (peak_pct >= 3.0 and trail_stop_px is None) else None
+    be_triggered = bool(be_stop_px is not None and cur_px <= be_stop_px)
+
+    return {
+        "peak_px": _r(peak_px, 2),
+        "peak_pct": peak_pct,
+        "dd_pct": dd_pct,
+        "trail_stop_px": trail_stop_px,
+        "trail_triggered": trail_triggered,
+        "be_stop_px": be_stop_px,
+        "be_triggered": be_triggered,
+    }
+
+
 def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_price: float = 0.0, include_chart: bool = False) -> dict[str, Any] | None:
     n = len(bars)
     if n < 40:

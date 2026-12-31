@@ -211,7 +211,7 @@ export const api = {
     ),
   searchStocks: (q: string, limit = 10) =>
     req<{ items: any[] }>(`/api/stocks/search?q=${encodeURIComponent(q)}&limit=${limit}`),
-  analyzeBatch: (period: 'm30' | 'm15', items: Array<{ code: string; cost_price?: number; industry?: string }>) =>
+  analyzeBatch: (period: 'm30' | 'm15', items: Array<{ code: string; cost_price?: number; industry?: string; buy_date?: string }>) =>
     req<{ results: Record<string, any> }>('/api/analyze/batch', {
       method: 'POST',
       body: JSON.stringify({ period, items }),

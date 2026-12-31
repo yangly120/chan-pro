@@ -6,7 +6,7 @@ from typing import Any
 
 import httpx
 
-from .chan_core import analyze_chan_full, calc_tech_score as calc_v32_score
+from .chan_core import analyze_chan_full, calc_holding_trailing_stop, calc_tech_score as calc_v32_score
 from .db import get_alert_config, get_db, prune_alert_logs, rows_to_dicts
 from .notify import send_push_notification
 
@@ -470,7 +470,7 @@ async def run_intraday_monitor(force: bool = False) -> dict[str, Any]:
 
     hold_set = {h["code"] for h in holdings}
     targets = [
-        {"code": h["code"], "name": h["name"], "market": h.get("market", ""), "is_holding": True, "cost_price": float(h.get("cost_price") or 0)}
+        {"code": h["code"], "name": h["name"], "market": h.get("market", ""), "is_holding": True, "cost_price": float(h.get("cost_price") or 0), "buy_date": str(h.get("created_at") or "")[:10]}
         for h in holdings
     ]
     for w in watchlist:
@@ -522,6 +522,14 @@ async def run_intraday_monitor(force: bool = False) -> dict[str, Any]:
         if t["is_holding"] and cfg.get("alert_sell", True):
             sell_msg = sig["sell_badge"] if sig["sell_level"] == "danger" else None
             st = "HOLD_SELL"
+            if not sell_msg and d_bars and t["cost_price"] > 0:
+                tinfo = calc_holding_trailing_stop(d_bars, t["cost_price"], price, t.get("buy_date", ""))
+                if tinfo and tinfo.get("trail_triggered"):
+                    sell_msg = f"🔴 触发回撤5%移动止盈 · 破{tinfo['trail_stop_px']}（峰值{tinfo['peak_px']}，回撤{tinfo['dd_pct']}%）"
+                    st = "HOLD_TRAIL_TP"
+                elif tinfo and tinfo.get("be_triggered"):
+                    sell_msg = f"🔴 触发保本止盈 · 破{tinfo['be_stop_px']}（曾浮盈+{tinfo['peak_pct']}%）"
+                    st = "HOLD_BE_TP"
             if not sell_msg and d_bars:
                 d_sig = analyze_chan_full(d_bars, "day", t["cost_price"], include_chart=False)
                 if d_sig and d_sig["sell_level"] == "danger" and "顶背驰" in str(d_sig.get("sell_badge") or ""):

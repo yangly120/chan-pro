@@ -296,8 +296,10 @@
                       </span>
                       <span v-if="h.sig?.daily_tag" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap border font-semibold', (h.sig.daily_tag.includes('顶背驰') || h.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ h.sig.daily_tag }}</span>
                       <span v-if="h.sig?.sector_chan_tag" :class="['px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap', sectorTagClass(h.sig.sector_chan_tag)]">{{ h.sig.sector_chan_tag }}</span>
-                      <span v-if="h.cost_price > 0 && h.pnlPct >= 8" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-200 font-bold" title="已进入 V3.3 不封顶主升段：从最高点回撤 5% 或出顶背驰再止盈">🚀 浮盈≥8%·回撤5%止盈</span>
-                      <span v-else-if="h.cost_price > 0 && h.pnlPct >= 3" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-teal-50 text-teal-700 border border-teal-200 font-bold" :title="`已达 V3.3 +3% 短线保本触发线，建议将止损位上移至成本+0.5% (${(h.cost_price * 1.005).toFixed(2)})`">🛡️ 浮盈≥3%·保本 {{ (h.cost_price * 1.005).toFixed(2) }}</span>
+                      <span v-if="h.sig?.trail_info?.trail_triggered" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-[#dc2626] text-white font-bold animate-pulse" :title="`已从建仓峰值 ${h.sig.trail_info.peak_px} 回撤 ${h.sig.trail_info.dd_pct}%，触发 5% 移动止盈线 (${h.sig.trail_info.trail_stop_px})`">🔴 触发5%止盈·破{{ h.sig.trail_info.trail_stop_px.toFixed(2) }}</span>
+                      <span v-else-if="h.sig?.trail_info?.trail_stop_px" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-rose-50 text-rose-700 border border-rose-200 font-bold" :title="`建仓最高 ${h.sig.trail_info.peak_px} (+${h.sig.trail_info.peak_pct}%)，当前回撤 ${h.sig.trail_info.dd_pct}%，跌破 ${h.sig.trail_info.trail_stop_px.toFixed(2)} 触发移动止盈`">🚀 浮盈≥8%·止盈 {{ h.sig.trail_info.trail_stop_px.toFixed(2) }}</span>
+                      <span v-else-if="h.sig?.trail_info?.be_triggered" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-[#dc2626] text-white font-bold" :title="`曾浮盈 +${h.sig.trail_info.peak_pct}%，现已跌破保本线 ${h.sig.trail_info.be_stop_px.toFixed(2)}`">🔴 触发保本止盈·破{{ h.sig.trail_info.be_stop_px.toFixed(2) }}</span>
+                      <span v-else-if="h.cost_price > 0 && (h.pnlPct >= 3 || h.sig?.trail_info?.be_stop_px)" class="px-2 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-teal-50 text-teal-700 border border-teal-200 font-bold" :title="`已达 +3% 短线保本触发线，建议将止损位上移至成本+0.5% (${(h.sig?.trail_info?.be_stop_px || h.cost_price * 1.005).toFixed(2)})`">🛡️ 浮盈≥3%·保本 {{ (h.sig?.trail_info?.be_stop_px || h.cost_price * 1.005).toFixed(2) }}</span>
                       <span v-for="wt in (h.sig?.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded-md text-[11px] whitespace-nowrap bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
                     </div>
                   </td>
@@ -319,8 +321,8 @@
                   <td class="py-3 px-3.5 text-right num-tabular text-xs text-blue-600 dark:text-blue-400 whitespace-nowrap">
                     {{ h.sig?.zhongshu?.zg ? `${h.sig.zhongshu.zd.toFixed(2)} ~ ${h.sig.zhongshu.zg.toFixed(2)}` : '--' }}
                   </td>
-                  <td class="py-3 px-3.5 text-right num-tabular text-xs font-semibold whitespace-nowrap" :class="(h.cost_price > 0 && h.pnlPct >= 3) ? 'text-teal-700 dark:text-teal-400' : 'text-amber-700 dark:text-amber-400'">
-                    {{ (h.cost_price > 0 && h.pnlPct >= 3) ? Math.max(Number(h.sig?.stop_loss_px || 0), Number((h.cost_price * 1.005).toFixed(2))).toFixed(2) : (h.sig?.stop_loss_px || '--') }}
+                  <td class="py-3 px-3.5 text-right num-tabular text-xs font-semibold whitespace-nowrap" :class="h.sig?.trail_info?.trail_stop_px ? 'text-rose-600 dark:text-rose-400' : (h.cost_price > 0 && (h.pnlPct >= 3 || h.sig?.trail_info?.be_stop_px)) ? 'text-teal-700 dark:text-teal-400' : 'text-amber-700 dark:text-amber-400'">
+                    {{ h.sig?.stop_loss_px ? Number(h.sig.stop_loss_px).toFixed(2) : '--' }}
                   </td>
                   <td
                     class="py-3 px-3.5 text-left whitespace-nowrap space-x-1 sticky right-0 z-10 shadow-[-6px_0_10px_-4px_rgba(15,23,42,0.08)]"
@@ -373,13 +375,15 @@
                 <span v-if="h.sig?.buy_type" :class="['px-1.5 py-0.5 rounded', buyTagClass(h.sig.buy_type)]">{{ h.sig.buy_type }}·{{ h.sig.buy_strength }}</span>
                 <span v-if="h.sig?.daily_tag" :class="['px-1.5 py-0.5 rounded border font-semibold', (h.sig.daily_tag.includes('顶背驰') || h.sig.daily_tag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ h.sig.daily_tag }}</span>
                 <span v-if="h.sig?.sector_chan_tag" :class="['px-1.5 py-0.5 rounded', sectorTagClass(h.sig.sector_chan_tag)]">{{ h.sig.sector_chan_tag }}</span>
-                <span v-if="h.cost_price > 0 && h.pnlPct >= 8" class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold">🚀 浮盈≥8%·回撤5%止盈</span>
-                <span v-else-if="h.cost_price > 0 && h.pnlPct >= 3" class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 font-bold">🛡️ 浮盈≥3%·保本 {{ (h.cost_price * 1.005).toFixed(2) }}</span>
+                <span v-if="h.sig?.trail_info?.trail_triggered" class="px-1.5 py-0.5 rounded bg-[#dc2626] text-white font-bold">🔴 触发5%止盈·破{{ h.sig.trail_info.trail_stop_px.toFixed(2) }}</span>
+                <span v-else-if="h.sig?.trail_info?.trail_stop_px" class="px-1.5 py-0.5 rounded bg-rose-50 text-rose-700 border border-rose-200 font-bold">🚀 止盈 {{ h.sig.trail_info.trail_stop_px.toFixed(2) }}</span>
+                <span v-else-if="h.sig?.trail_info?.be_triggered" class="px-1.5 py-0.5 rounded bg-[#dc2626] text-white font-bold">🔴 破保本 {{ h.sig.trail_info.be_stop_px.toFixed(2) }}</span>
+                <span v-else-if="h.cost_price > 0 && (h.pnlPct >= 3 || h.sig?.trail_info?.be_stop_px)" class="px-1.5 py-0.5 rounded bg-teal-50 text-teal-700 border border-teal-200 font-bold">🛡️ 保本 {{ (h.sig?.trail_info?.be_stop_px || h.cost_price * 1.005).toFixed(2) }}</span>
                 <span v-for="wt in (h.sig?.warn_tags || [])" :key="wt" class="px-1.5 py-0.5 rounded bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">⚠️{{ wt }}</span>
               </div>
               <div class="flex items-center justify-between gap-2 text-[11px] font-mono text-slate-500 bg-[#f8fafc] rounded-lg px-2.5 py-1.5">
                 <span>中枢 <strong class="text-[#2563eb]">{{ h.sig?.zhongshu?.zg ? `${h.sig.zhongshu.zd.toFixed(2)}~${h.sig.zhongshu.zg.toFixed(2)}` : '--' }}</strong></span>
-                <span>{{ (h.cost_price > 0 && h.pnlPct >= 3) ? '保本止损' : '止损' }} <strong :class="(h.cost_price > 0 && h.pnlPct >= 3) ? 'text-teal-700' : 'text-[#b45309]'">{{ (h.cost_price > 0 && h.pnlPct >= 3) ? Math.max(Number(h.sig?.stop_loss_px || 0), Number((h.cost_price * 1.005).toFixed(2))).toFixed(2) : (h.sig?.stop_loss_px || '--') }}</strong></span>
+                <span>{{ h.sig?.trail_info?.trail_stop_px ? '移动止盈' : (h.cost_price > 0 && (h.pnlPct >= 3 || h.sig?.trail_info?.be_stop_px)) ? '保本止损' : '止损' }} <strong :class="h.sig?.trail_info?.trail_stop_px ? 'text-rose-600' : (h.cost_price > 0 && (h.pnlPct >= 3 || h.sig?.trail_info?.be_stop_px)) ? 'text-teal-700' : 'text-[#b45309]'">{{ h.sig?.stop_loss_px ? Number(h.sig.stop_loss_px).toFixed(2) : '--' }}</strong></span>
               </div>
               <div class="pt-1 flex items-center gap-1.5" @click.stop>
                 <button @click="openStockKline(h, holdingRows)" class="flex-1 py-1.5 rounded-lg bg-[#2563eb] text-white text-xs font-semibold">📊 K线</button>
@@ -1462,7 +1466,7 @@ async function runScreener() {
 
 let warmRetryTimer: ReturnType<typeof setTimeout> | null = null;
 
-async function analyzeCodes(codes: Array<{ code: string; cost_price?: number; industry?: string }>) {
+async function analyzeCodes(codes: Array<{ code: string; cost_price?: number; industry?: string; buy_date?: string }>) {
   if (!codes.length) return;
   try {
     const res = await api.analyzeBatch(period.value, codes);
@@ -1498,10 +1502,10 @@ async function refreshAll(_full = false) {
   refreshing.value = true;
   try {
     const seen = new Set<string>();
-    const allTargets: Array<{ code: string; cost_price?: number; industry?: string }> = [];
+    const allTargets: Array<{ code: string; cost_price?: number; industry?: string; buy_date?: string }> = [];
     for (const h of holdings.value) {
       seen.add(h.code);
-      allTargets.push({ code: h.code, cost_price: h.cost_price, industry: h.industry });
+      allTargets.push({ code: h.code, cost_price: h.cost_price, industry: h.industry, buy_date: String(h.created_at || '').slice(0, 10) });
     }
     for (const w of watchlist.value) {
       if (!seen.has(w.code)) {
