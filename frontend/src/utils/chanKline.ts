@@ -1,7 +1,7 @@
 import {
   init,
   dispose,
-  registerOverlay,
+  registerIndicator,
   LineType,
   PolygonType,
   TooltipShowRule,
@@ -11,231 +11,198 @@ import {
   type Styles,
 } from 'klinecharts';
 
-let overlaysRegistered = false;
+interface ChanIndicatorExtendData {
+  isDark: boolean;
+  boxes: Array<{ i1: number; i2: number; zd: number; zg: number }>;
+  bi: Array<{ idx: number; val: number }>;
+  lines: Array<{ val: number; color: string; label: string; dotted?: boolean }>;
+  trades: TradeMarkerInput[];
+}
 
-export function ensureChanOverlaysRegistered() {
-  if (overlaysRegistered) return;
-  overlaysRegistered = true;
+let chanIndicatorRegistered = false;
 
-  // 1. Chan Zhongshu (semi-transparent dashed blue rectangle)
-  registerOverlay({
-    name: 'chanZhongshu',
-    totalStep: 3,
-    lock: true,
-    needDefaultPointFigure: false,
-    needDefaultXAxisFigure: false,
-    needDefaultYAxisFigure: false,
-    createPointFigures: ({ coordinates, overlay }) => {
-      if (coordinates.length < 2) return [];
-      const [p1, p2] = coordinates;
-      const x = Math.min(p1.x, p2.x);
-      const y = Math.min(p1.y, p2.y);
-      const width = Math.max(2, Math.abs(p2.x - p1.x));
-      const height = Math.max(2, Math.abs(p2.y - p1.y));
-      const isDark = Boolean(overlay.extendData?.dark);
-      return [
-        {
-          type: 'rect',
-          attrs: { x, y, width, height },
-          styles: {
-            style: PolygonType.StrokeFill,
-            color: isDark ? 'rgba(59,130,246,0.18)' : 'rgba(37,99,235,0.11)',
-            borderColor: isDark ? '#60a5fa' : '#2563eb',
-            borderSize: 1.5,
-            borderStyle: LineType.Dashed,
-            borderDashedValue: [4, 3],
-          },
-          ignoreEvent: true,
-        },
-      ];
-    },
-  });
+function drawRoundRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  r: number
+) {
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + w - r, y);
+  ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+  ctx.lineTo(x + w, y + h - r);
+  ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+  ctx.lineTo(x + r, y + h);
+  ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
 
-  // 2. Chan Bi (orange dashed polyline + fractal vertex dots)
-  registerOverlay({
-    name: 'chanBi',
-    totalStep: 2,
-    lock: true,
-    needDefaultPointFigure: false,
-    needDefaultXAxisFigure: false,
-    needDefaultYAxisFigure: false,
-    createPointFigures: ({ coordinates }) => {
-      if (coordinates.length < 2) return [];
-      const figs: any[] = [
-        {
-          type: 'line',
-          attrs: { coordinates },
-          styles: {
-            style: LineType.Dashed,
-            color: '#ea580c',
-            size: 2,
-            dashedValue: [5, 4],
-          },
-          ignoreEvent: true,
-        },
-      ];
-      for (const c of coordinates) {
-        figs.push({
-          type: 'circle',
-          attrs: { x: c.x, y: c.y, r: 3 },
-          styles: {
-            style: PolygonType.Fill,
-            color: '#ea580c',
-          },
-          ignoreEvent: true,
-        });
+export function ensureChanIndicatorRegistered() {
+  if (chanIndicatorRegistered) return;
+  chanIndicatorRegistered = true;
+
+  // Render Chan Zhongshu, Bi, Stop-Loss/Cost Lines, and Trade B/S Markers directly inside
+  // a non-interactive Indicator draw pass so users can NEVER accidentally grab or drag them.
+  registerIndicator({
+    name: 'CHAN_STRUCT',
+    shortName: '',
+    zLevel: 10,
+    figures: [],
+    calc: (dataList) => dataList.map(() => ({})),
+    createTooltipDataSource: () => ({ name: '', calcParamsText: '', icons: [], values: [] }),
+    draw: ({ ctx, indicator, bounding, xAxis, yAxis }) => {
+      const ext = indicator.extendData as ChanIndicatorExtendData | undefined;
+      if (!ext) return false;
+
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, bounding.width, bounding.height);
+      ctx.clip();
+
+      // 1. Zhongshu Boxes
+      for (const b of ext.boxes || []) {
+        const x1 = xAxis.convertToPixel(b.i1);
+        const x2 = xAxis.convertToPixel(b.i2);
+        const y1 = yAxis.convertToPixel(b.zg);
+        const y2 = yAxis.convertToPixel(b.zd);
+        const rx = Math.min(x1, x2);
+        const ry = Math.min(y1, y2);
+        const rw = Math.max(2, Math.abs(x2 - x1));
+        const rh = Math.max(2, Math.abs(y2 - y1));
+        if (rx + rw < 0 || rx > bounding.width) continue;
+
+        ctx.fillStyle = ext.isDark ? 'rgba(59,130,246,0.18)' : 'rgba(37,99,235,0.11)';
+        ctx.fillRect(rx, ry, rw, rh);
+        ctx.strokeStyle = ext.isDark ? '#60a5fa' : '#2563eb';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 3]);
+        ctx.strokeRect(rx, ry, rw, rh);
+        ctx.setLineDash([]);
       }
-      return figs;
-    },
-  });
 
-  // 3. Horizontal Price Line (Stop Loss / Cost Price) with crisp pill label
-  registerOverlay({
-    name: 'chanPriceLine',
-    totalStep: 2,
-    lock: true,
-    needDefaultPointFigure: false,
-    needDefaultXAxisFigure: false,
-    needDefaultYAxisFigure: false,
-    createPointFigures: ({ coordinates, bounding, overlay }) => {
-      if (!coordinates.length) return [];
-      const y = coordinates[0].y;
-      const ext = overlay.extendData || {};
-      const color = ext.color || '#d97706';
-      const label = ext.label || '';
-      const dashed = ext.dashed !== false;
-      const figs: any[] = [
-        {
-          type: 'line',
-          attrs: {
-            coordinates: [
-              { x: 0, y },
-              { x: bounding.width, y },
-            ],
-          },
-          styles: {
-            style: dashed ? LineType.Dashed : LineType.Solid,
-            color,
-            size: 1.4,
-            dashedValue: ext.dotted ? [2, 3] : [5, 4],
-          },
-          ignoreEvent: true,
-        },
-      ];
-      if (label) {
-        figs.push({
-          type: 'text',
-          attrs: {
-            x: bounding.width - 6,
-            y: y - 4,
-            text: label,
-            align: 'right',
-            baseline: 'bottom',
-          },
-          styles: {
-            style: PolygonType.Fill,
-            color: '#ffffff',
-            backgroundColor: color,
-            size: 10,
-            weight: 700,
-            borderRadius: 3,
-            paddingLeft: 5,
-            paddingRight: 5,
-            paddingTop: 2,
-            paddingBottom: 2,
-          },
-          ignoreEvent: true,
-        });
+      // 2. Chan Bi (orange dashed polyline + vertex dots)
+      const bi = ext.bi || [];
+      if (bi.length >= 2) {
+        ctx.beginPath();
+        ctx.strokeStyle = '#ea580c';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([5, 4]);
+        for (let i = 0; i < bi.length; i++) {
+          const px = xAxis.convertToPixel(bi[i].idx);
+          const py = yAxis.convertToPixel(bi[i].val);
+          if (i === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        ctx.fillStyle = '#ea580c';
+        for (const p of bi) {
+          const px = xAxis.convertToPixel(p.idx);
+          if (px < -10 || px > bounding.width + 10) continue;
+          const py = yAxis.convertToPixel(p.val);
+          ctx.beginPath();
+          ctx.arc(px, py, 3, 0, Math.PI * 2);
+          ctx.fill();
+        }
       }
-      return figs;
-    },
-  });
 
-  // 4. Trade B/S Marker Pin
-  registerOverlay({
-    name: 'chanTradePin',
-    totalStep: 2,
-    lock: true,
-    needDefaultPointFigure: false,
-    needDefaultXAxisFigure: false,
-    needDefaultYAxisFigure: false,
-    createPointFigures: ({ coordinates, overlay }) => {
-      if (!coordinates.length) return [];
-      const { x, y } = coordinates[0];
-      const ext = overlay.extendData || {};
-      const isBuy = ext.side === 'B';
-      const bg = isBuy ? '#dc2626' : '#059669';
-      const text = ext.text || (isBuy ? 'B' : 'S');
-      const dy = isBuy ? 14 : -14;
-      return [
-        {
-          type: 'circle',
-          attrs: { x, y, r: 3.5 },
-          styles: { style: PolygonType.Fill, color: bg },
-          ignoreEvent: true,
-        },
-        {
-          type: 'text',
-          attrs: {
-            x,
-            y: y + dy,
-            text,
-            align: 'center',
-            baseline: isBuy ? 'top' : 'bottom',
-          },
-          styles: {
-            style: PolygonType.Fill,
-            color: '#ffffff',
-            backgroundColor: bg,
-            size: 10,
-            weight: 700,
-            borderRadius: 4,
-            paddingLeft: 5,
-            paddingRight: 5,
-            paddingTop: 2,
-            paddingBottom: 2,
-          },
-          ignoreEvent: true,
-        },
-      ];
-    },
-  });
+      // 3. Stop-Loss & Cost Price Horizontal Lines
+      for (const ln of ext.lines || []) {
+        const y = yAxis.convertToPixel(ln.val);
+        if (y < -10 || y > bounding.height + 10) continue;
+        ctx.beginPath();
+        ctx.strokeStyle = ln.color;
+        ctx.lineWidth = 1.4;
+        ctx.setLineDash(ln.dotted ? [2, 3] : [5, 4]);
+        ctx.moveTo(0, y);
+        ctx.lineTo(bounding.width, y);
+        ctx.stroke();
+        ctx.setLineDash([]);
 
-  // 5. Trade Connecting Line (B -> S)
-  registerOverlay({
-    name: 'chanTradeLink',
-    totalStep: 3,
-    lock: true,
-    needDefaultPointFigure: false,
-    needDefaultXAxisFigure: false,
-    needDefaultYAxisFigure: false,
-    createPointFigures: ({ coordinates, overlay }) => {
-      if (coordinates.length < 2) return [];
-      const ext = overlay.extendData || {};
-      return [
-        {
-          type: 'line',
-          attrs: { coordinates: [coordinates[0], coordinates[1]] },
-          styles: {
-            style: ext.dashed ? LineType.Dashed : LineType.Solid,
-            color: ext.color || '#dc2626',
-            size: 2,
-            dashedValue: [4, 3],
-          },
-          ignoreEvent: true,
-        },
-      ];
+        if (ln.label) {
+          ctx.font = '700 10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          const tw = ctx.measureText(ln.label).width;
+          const pw = tw + 10;
+          const ph = 16;
+          const px = bounding.width - pw - 6;
+          const py = Math.max(2, y - ph - 2);
+          ctx.fillStyle = ln.color;
+          drawRoundRect(ctx, px, py, pw, ph, 3);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(ln.label, px + pw / 2, py + ph / 2);
+        }
+      }
+
+      // 4. Trade B/S Markers & Connecting Lines
+      for (const tr of ext.trades || []) {
+        const hasB = tr.buyIdx >= 0 && tr.buyPrice > 0;
+        const hasS = tr.sellIdx >= 0 && tr.sellPrice > 0;
+        const bx = hasB ? xAxis.convertToPixel(tr.buyIdx) : 0;
+        const by = hasB ? yAxis.convertToPixel(tr.buyPrice) : 0;
+        const sx = hasS ? xAxis.convertToPixel(tr.sellIdx) : 0;
+        const sy = hasS ? yAxis.convertToPixel(tr.sellPrice) : 0;
+
+        if (hasB && hasS) {
+          ctx.beginPath();
+          ctx.strokeStyle = tr.pnlPct >= 0 ? '#dc2626' : '#059669';
+          ctx.lineWidth = 2;
+          ctx.setLineDash(tr.isOpen ? [4, 3] : []);
+          ctx.moveTo(bx, by);
+          ctx.lineTo(sx, sy);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        if (hasB && bx >= -20 && bx <= bounding.width + 20) {
+          ctx.fillStyle = '#dc2626';
+          ctx.beginPath();
+          ctx.arc(bx, by, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          drawRoundRect(ctx, bx - 9, by + 6, 18, 16, 4);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('B', bx, by + 14);
+        }
+
+        if (hasS && !tr.isOpen && sx >= -20 && sx <= bounding.width + 20) {
+          ctx.fillStyle = '#059669';
+          ctx.beginPath();
+          ctx.arc(sx, sy, 3.5, 0, Math.PI * 2);
+          ctx.fill();
+          drawRoundRect(ctx, sx - 9, sy - 22, 18, 16, 4);
+          ctx.fill();
+          ctx.fillStyle = '#ffffff';
+          ctx.font = '700 10px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('S', sx, sy - 14);
+        }
+      }
+
+      ctx.restore();
+      return false;
     },
   });
 }
 
 /**
- * Parse backend date string ("2026-12-31", "2026-12-31 15:00", "202612311500", "12-31 15:00")
+ * Parse backend date string ("2026-12-31", "2026-12-31 15:00", "202612311500")
  * into epoch ms cleanly without timezone shift.
  */
 export function parseBarTimestamp(raw: string, fallbackIdx: number): number {
   const s = String(raw || '').trim();
-  // YYYY-MM-DD HH:mm(:ss)?
   let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{1,2}))?/);
   if (m) {
     return new Date(
@@ -247,7 +214,6 @@ export function parseBarTimestamp(raw: string, fallbackIdx: number): number {
       0
     ).getTime();
   }
-  // YYYYMMDDHHmm (Tencent m30/m15 format)
   m = s.match(/^(\d{4})(\d{2})(\d{2})(\d{2})(\d{2})$/);
   if (m) {
     return new Date(
@@ -259,7 +225,6 @@ export function parseBarTimestamp(raw: string, fallbackIdx: number): number {
       0
     ).getTime();
   }
-  // Fallback sequential daily timestamps
   return Date.now() - (1000 - fallbackIdx) * 86400_000;
 }
 
@@ -395,7 +360,7 @@ export function createChanKLineInstance(
   isMobile: boolean,
   period: 'day' | 'm30' | 'm15'
 ): Chart | null {
-  ensureChanOverlaysRegistered();
+  ensureChanIndicatorRegistered();
   const chart = init(container, {
     locale: 'zh-CN',
     timezone: 'Asia/Shanghai',
@@ -420,7 +385,7 @@ export function createChanKLineInstance(
   chart.setPriceVolumePrecision(2, 0);
   chart.setOffsetRightDistance(isMobile ? 20 : 48);
 
-  // Main pane: BOLL(20, 2)
+  // Main pane: BOLL(20, 2) + non-interactive CHAN_STRUCT layer
   chart.createIndicator(
     {
       name: 'BOLL',
@@ -432,6 +397,15 @@ export function createChanKLineInstance(
           { color: '#34d399', size: 1.1 },
         ],
       },
+    },
+    true,
+    { id: 'candle_pane' }
+  );
+
+  chart.createIndicator(
+    {
+      name: 'CHAN_STRUCT',
+      extendData: { isDark, boxes: [], bi: [], lines: [], trades: [] },
     },
     true,
     { id: 'candle_pane' }
@@ -490,139 +464,64 @@ export function applyChanDataAndOverlays(
   const fullDates = ch.full_dates || dates;
   const ohlc = ch.ohlc || [];
 
-  const dateToTs = new Map<string, number>();
+  const dateToIdx = new Map<string, number>();
   const klineList: KLineData[] = [];
   for (let i = 0; i < ohlc.length; i++) {
     const row = ohlc[i];
     if (!Array.isArray(row) || row.length < 4) continue;
-    // Backend ohlc format: [open, close, low, high] (ECharts convention)
     const [open, close, low, high] = row;
     const rawDate = fullDates[i] || dates[i] || '';
     const ts = parseBarTimestamp(rawDate, i);
-    if (dates[i]) dateToTs.set(dates[i], ts);
-    if (fullDates[i]) dateToTs.set(fullDates[i], ts);
+    const barIdx = klineList.length;
+    if (dates[i]) dateToIdx.set(dates[i], barIdx);
+    if (fullDates[i]) dateToIdx.set(fullDates[i], barIdx);
     klineList.push({ timestamp: ts, open, high, low, close });
   }
 
+  // 1. Zhongshu Boxes (exact bar index)
+  const rawBoxes = Array.isArray(ch.zs_boxes) && ch.zs_boxes.length ? ch.zs_boxes : ch.zs_box ? [ch.zs_box] : [];
+  const boxes: ChanIndicatorExtendData['boxes'] = [];
+  for (const box of rawBoxes) {
+    if (!box?.zg || !box?.zd || !box?.start_date || !box?.end_date) continue;
+    const i1 = dateToIdx.get(box.start_date);
+    const i2 = dateToIdx.get(box.end_date);
+    if (i1 !== undefined && i2 !== undefined) {
+      boxes.push({ i1, i2, zd: Number(box.zd), zg: Number(box.zg) });
+    }
+  }
+
+  // 2. Chan Bi (exact bar index)
+  const bi: ChanIndicatorExtendData['bi'] = [];
+  for (const sp of Array.isArray(ch.stroke_points) ? ch.stroke_points : []) {
+    if (!Array.isArray(sp) || sp.length < 2) continue;
+    const idx = dateToIdx.get(String(sp[0]));
+    const val = Number(sp[1]);
+    if (idx !== undefined && Number.isFinite(val)) {
+      bi.push({ idx, val });
+    }
+  }
+
+  // 3. Stop-Loss & Cost Price Horizontal Lines
+  const lines: ChanIndicatorExtendData['lines'] = [];
+  if (opts.stopLossPx && opts.stopLossPx > 0 && !opts.isIndex) {
+    lines.push({ val: opts.stopLossPx, color: '#d97706', label: `止损 ${opts.stopLossPx}` });
+  }
+  if (opts.costPrice && opts.costPrice > 0) {
+    lines.push({ val: opts.costPrice, color: '#7c3aed', label: `成本 ${opts.costPrice}`, dotted: true });
+  }
+
+  const extendData: ChanIndicatorExtendData = {
+    isDark: opts.isDark,
+    boxes,
+    bi,
+    lines,
+    trades: opts.trades || [],
+  };
+
+  chart.overrideIndicator({ name: 'CHAN_STRUCT', extendData }, 'candle_pane');
   chart.applyNewData(klineList);
   if (opts.barSpace) {
     chart.setBarSpace(opts.barSpace);
-  }
-  chart.removeOverlay();
-
-  // 1. Zhongshu Boxes
-  const boxes = Array.isArray(ch.zs_boxes) && ch.zs_boxes.length ? ch.zs_boxes : ch.zs_box ? [ch.zs_box] : [];
-  for (const box of boxes) {
-    if (!box?.zg || !box?.zd || !box?.start_date || !box?.end_date) continue;
-    const ts1 = dateToTs.get(box.start_date);
-    const ts2 = dateToTs.get(box.end_date);
-    if (ts1 === undefined || ts2 === undefined) continue;
-    chart.createOverlay(
-      {
-        name: 'chanZhongshu',
-        lock: true,
-        points: [
-          { timestamp: ts1, value: Number(box.zd) },
-          { timestamp: ts2, value: Number(box.zg) },
-        ],
-        extendData: { dark: opts.isDark },
-      },
-      'candle_pane'
-    );
-  }
-
-  // 2. Chan Bi (orange dashed stroke segments)
-  const strokePts = Array.isArray(ch.stroke_points) ? ch.stroke_points : [];
-  const biPoints: Array<{ timestamp: number; value: number }> = [];
-  for (const sp of strokePts) {
-    if (!Array.isArray(sp) || sp.length < 2) continue;
-    const ts = dateToTs.get(String(sp[0]));
-    const val = Number(sp[1]);
-    if (ts !== undefined && Number.isFinite(val)) {
-      biPoints.push({ timestamp: ts, value: val });
-    }
-  }
-  if (biPoints.length >= 2) {
-    chart.createOverlay(
-      {
-        name: 'chanBi',
-        lock: true,
-        points: biPoints,
-      },
-      'candle_pane'
-    );
-  }
-
-  // 3. Stop Loss & Cost Price Horizontal Lines
-  const lastTs = klineList.length ? klineList[klineList.length - 1].timestamp : undefined;
-  if (lastTs !== undefined) {
-    if (opts.stopLossPx && opts.stopLossPx > 0 && !opts.isIndex) {
-      chart.createOverlay(
-        {
-          name: 'chanPriceLine',
-          lock: true,
-          points: [{ timestamp: lastTs, value: opts.stopLossPx }],
-          extendData: { color: '#d97706', label: `止损 ${opts.stopLossPx}`, dashed: true },
-        },
-        'candle_pane'
-      );
-    }
-    if (opts.costPrice && opts.costPrice > 0) {
-      chart.createOverlay(
-        {
-          name: 'chanPriceLine',
-          lock: true,
-          points: [{ timestamp: lastTs, value: opts.costPrice }],
-          extendData: { color: '#7c3aed', label: `成本 ${opts.costPrice}`, dashed: true, dotted: true },
-        },
-        'candle_pane'
-      );
-    }
-  }
-
-  // 4. Trade B/S Markers & Connecting Lines
-  for (const tr of opts.trades || []) {
-    const bBar = tr.buyIdx >= 0 && tr.buyIdx < klineList.length ? klineList[tr.buyIdx] : null;
-    const sBar = tr.sellIdx >= 0 && tr.sellIdx < klineList.length ? klineList[tr.sellIdx] : null;
-    if (bBar && tr.buyPrice > 0) {
-      chart.createOverlay(
-        {
-          name: 'chanTradePin',
-          lock: true,
-          points: [{ timestamp: bBar.timestamp, value: tr.buyPrice }],
-          extendData: { side: 'B', text: 'B' },
-        },
-        'candle_pane'
-      );
-    }
-    if (sBar && tr.sellPrice > 0 && !tr.isOpen) {
-      chart.createOverlay(
-        {
-          name: 'chanTradePin',
-          lock: true,
-          points: [{ timestamp: sBar.timestamp, value: tr.sellPrice }],
-          extendData: { side: 'S', text: 'S' },
-        },
-        'candle_pane'
-      );
-    }
-    if (bBar && sBar && tr.buyPrice > 0 && tr.sellPrice > 0) {
-      chart.createOverlay(
-        {
-          name: 'chanTradeLink',
-          lock: true,
-          points: [
-            { timestamp: bBar.timestamp, value: tr.buyPrice },
-            { timestamp: sBar.timestamp, value: tr.sellPrice },
-          ],
-          extendData: {
-            color: tr.pnlPct >= 0 ? '#dc2626' : '#059669',
-            dashed: Boolean(tr.isOpen),
-          },
-        },
-        'candle_pane'
-      );
-    }
   }
 }
 
