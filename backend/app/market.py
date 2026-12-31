@@ -426,6 +426,15 @@ async def get_kline_detail(
     if not a:
         return {"ok": False, "error": "暂未获取到该标的有效 K 线数据"}
 
+    # When dynamically zoomed out (req_cnt > default_cnt), keep signals/score/zhongshu 100% identical to list/screener (bars[-default_cnt:])
+    if len(bars) > default_cnt:
+        a_ref = analyze_chan_full(bars[-default_cnt:], period, cost_price, include_chart=False)
+        if a_ref:
+            chart_payload = a.get("chart")
+            a = dict(a_ref)
+            if chart_payload is not None:
+                a["chart"] = chart_payload
+
     daily_tag = ""
     sector_tag = ""
     ind = ""
