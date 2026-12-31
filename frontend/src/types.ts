@@ -34,6 +34,7 @@ export interface TradeRecord {
   pnl_pct: number;
   buy_signal: string;
   sell_signal: string;
+  discipline?: string;
   note: string;
   created_at?: string;
 }

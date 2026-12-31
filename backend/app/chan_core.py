@@ -359,8 +359,9 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
     zg = zs["zg"] if zs else _r(_percentile(highs[-30:], 0.75), 2)
     zd = zs["zd"] if zs else _r(_percentile(lows[-30:], 0.25), 2)
 
-    # 4. Divergence
+    # 4. Divergence + MACD area ratio
     bottom_div, top_div = False, False
+    div_info: dict[str, Any] | None = None
     if zs and zs["start_stroke"] > 0:
         enter_s = strokes[zs["start_stroke"] - 1]
         after_s = strokes[zs["end_stroke"] + 1 :]
@@ -372,8 +373,12 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
                     c_s["macd_area"] < enter_s["macd_area"] * 0.85 or c_s["len_pct"] < enter_s["len_pct"] * 0.85
                 ):
                     bottom_div = True
+                    pa, ca = enter_s["macd_area"], c_s["macd_area"]
+                    div_info = {"type": "底背驰", "prev_area": _r(pa, 2), "cur_area": _r(ca, 2), "shrink_pct": _r((1.0 - ca / pa) * 100.0, 0) if pa > 0 else 0}
             elif tail_low < zd and tail_low < enter_s["end_px"] * 1.01 and tail_dn < enter_s["macd_area"] * 0.8:
                 bottom_div = True
+                pa, ca = enter_s["macd_area"], tail_dn
+                div_info = {"type": "底背驰", "prev_area": _r(pa, 2), "cur_area": _r(ca, 2), "shrink_pct": _r((1.0 - ca / pa) * 100.0, 0) if pa > 0 else 0}
         if enter_s["dir"] == "up":
             ul = [s for s in after_s if s["dir"] == "up"]
             if ul:
@@ -382,17 +387,25 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
                     c_s["macd_area"] < enter_s["macd_area"] * 0.85 or c_s["len_pct"] < enter_s["len_pct"] * 0.85
                 ):
                     top_div = True
+                    pa, ca = enter_s["macd_area"], c_s["macd_area"]
+                    div_info = {"type": "顶背驰", "prev_area": _r(pa, 2), "cur_area": _r(ca, 2), "shrink_pct": _r((1.0 - ca / pa) * 100.0, 0) if pa > 0 else 0}
             elif tail_high > zg and tail_high > enter_s["end_px"] * 0.99 and tail_up < enter_s["macd_area"] * 0.8:
                 top_div = True
+                pa, ca = enter_s["macd_area"], tail_up
+                div_info = {"type": "顶背驰", "prev_area": _r(pa, 2), "cur_area": _r(ca, 2), "shrink_pct": _r((1.0 - ca / pa) * 100.0, 0) if pa > 0 else 0}
 
     if not bottom_div and len(strokes) >= 3:
         ds = [s for s in strokes[-5:] if s["dir"] == "down"]
         if len(ds) >= 2 and ds[-1]["end_px"] < ds[-2]["end_px"] and ds[-1]["macd_area"] < ds[-2]["macd_area"] * 0.8:
             bottom_div = True
+            pa, ca = ds[-2]["macd_area"], ds[-1]["macd_area"]
+            div_info = {"type": "底背驰", "prev_area": _r(pa, 2), "cur_area": _r(ca, 2), "shrink_pct": _r((1.0 - ca / pa) * 100.0, 0) if pa > 0 else 0}
     if not top_div and len(strokes) >= 3:
         us = [s for s in strokes[-5:] if s["dir"] == "up"]
         if len(us) >= 2 and us[-1]["end_px"] > us[-2]["end_px"] and us[-1]["macd_area"] < us[-2]["macd_area"] * 0.8:
             top_div = True
+            pa, ca = us[-2]["macd_area"], us[-1]["macd_area"]
+            div_info = {"type": "顶背驰", "prev_area": _r(pa, 2), "cur_area": _r(ca, 2), "shrink_pct": _r((1.0 - ca / pa) * 100.0, 0) if pa > 0 else 0}
 
     # 5. Sell diagnosis
     pos_label = "中枢之上（多头强势区）" if cur_px > zg else ("中枢内部（震荡区间）" if cur_px >= zd else "中枢之下（弱势区）")
@@ -514,6 +527,7 @@ def analyze_chan_full(bars: list[dict[str, Any]], period: str = "m30", cost_pric
         "pos_label": pos_label,
         "bottom_div": bottom_div,
         "top_div": top_div,
+        "div_info": div_info,
         "buy_type": buy_type,
         "buy_strength": buy_strength,
         "sell_badge": sell_badge,

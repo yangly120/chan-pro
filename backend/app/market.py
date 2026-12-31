@@ -249,20 +249,29 @@ async def get_market_overview(period: str = "m30") -> dict[str, Any]:
             "ret_2d": ret_2d,
         }
 
-    async def _get_breadth() -> float:
+    async def _get_breadth() -> dict[str, Any]:
         now = time.time()
         if _breadth_cache["total"] > 0 and now - _breadth_cache["ts"] < 15.0:
-            return _breadth_cache["up_pct"]
+            return {
+                "up_pct": _breadth_cache["up_pct"],
+                "est_limit_up": _breadth_cache.get("est_limit_up", 0),
+                "est_limit_down": _breadth_cache.get("est_limit_down", 0),
+            }
         stock_list = load_stock_list()
         valid = [s["code"] for s in stock_list if s.get("code") and str(s["code"]).startswith(("6", "0", "3"))]
-        step = max(1, len(valid) // 320)
-        sample = valid[::step][:320]
+        step = max(1, len(valid) // 360)
+        sample = valid[::step][:360]
         sq = await fetch_quotes_dict(sample, is_raw_symbol=False)
         up = sum(1 for v in sq.values() if v.get("pct_chg", 0) > 0)
         tot = len(sq)
         up_pct = round((up / tot) * 100.0, 1) if tot > 0 else 50.0
-        _breadth_cache.update({"ts": now, "up_pct": up_pct, "up": up, "total": tot})
-        return up_pct
+        scale = len(valid) / max(tot, 1)
+        lu = sum(1 for c, v in sq.items() if v.get("pct_chg", 0) >= (19.5 if c.startswith(("30", "688")) else 9.7))
+        ld = sum(1 for c, v in sq.items() if v.get("pct_chg", 0) <= (-19.5 if c.startswith(("30", "688")) else -9.7))
+        est_lu = round(lu * scale)
+        est_ld = round(ld * scale)
+        _breadth_cache.update({"ts": now, "up_pct": up_pct, "up": up, "total": tot, "est_limit_up": est_lu, "est_limit_down": est_ld})
+        return {"up_pct": up_pct, "est_limit_up": est_lu, "est_limit_down": est_ld}
 
     async def _get_sh_bull() -> bool:
         d_bars = await fetch_kline_bars("sh000001", "day", 70, is_raw_symbol=True)
@@ -274,11 +283,12 @@ async def get_market_overview(period: str = "m30") -> dict[str, Any]:
         ma60 = sum(cs[-60:]) / 60.0
         return bool(cs[-1] > ma5 and ma5 > ma20 and cs[-1] > ma60)
 
-    idx_results, up_pct, sh_bull = await asyncio.gather(
+    idx_results, mood, sh_bull = await asyncio.gather(
         asyncio.gather(*(_diag_index(ix) for ix in MARKET_INDICES)),
         _get_breadth(),
         _get_sh_bull(),
     )
+    up_pct = float(mood.get("up_pct", 50.0))
 
     sh = next((x for x in idx_results if x["symbol"] == "sh000001"), None)
     kc = next((x for x in idx_results if x["symbol"] == "sh000688"), None)
@@ -297,7 +307,7 @@ async def get_market_overview(period: str = "m30") -> dict[str, Any]:
         thermo = {"level": "yellow", "text": f"🟡 黄灯震荡（上证非多头窗口）：上涨占比 {up_pct:.1f}%，严格控仓，慎开新仓"}
 
     updated = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%H:%M:%S")
-    res_ov = {"indices": list(idx_results), "thermo": thermo, "updated_at": updated}
+    res_ov = {"indices": list(idx_results), "thermo": thermo, "mood": mood, "updated_at": updated}
     _overview_cache[period] = (time.time(), res_ov)
     return res_ov
 

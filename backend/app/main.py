@@ -54,6 +54,30 @@ scheduler = AsyncIOScheduler(timezone="Asia/Shanghai")
 _ai_jobs: dict[str, dict[str, Any]] = {}
 
 
+async def _auto_snapshot_daily() -> int:
+    """Auto-save today's >=80 score screener hits into screen_snapshots for forward tracking."""
+    latest = get_latest_screen("m30")
+    stocks = (latest or {}).get("stocks") or []
+    today = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d")
+    saved = 0
+    with get_db() as conn:
+        for s in stocks:
+            sc = int(s.get("tech_score") or 0)
+            px = float(s.get("price") or 0)
+            code = str(s.get("code") or "").strip()
+            if not code or sc < 80 or px <= 0:
+                continue
+            conn.execute(
+                """INSERT INTO screen_snapshots (snap_date, code, name, industry, buy_type, score, entry_price)
+                   VALUES (?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(snap_date, code) DO UPDATE SET
+                     score=excluded.score, buy_type=excluded.buy_type, entry_price=excluded.entry_price""",
+                (today, code, str(s.get("name") or code), str(s.get("ind") or ""), str(s.get("buy_type") or ""), sc, px),
+            )
+            saved += 1
+    return saved
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
@@ -61,6 +85,12 @@ async def lifespan(_app: FastAPI):
         run_intraday_monitor,
         CronTrigger(day_of_week="mon-fri", hour="9-15", minute="*/5", timezone="Asia/Shanghai"),
         id="chan_intraday_monitor",
+        replace_existing=True,
+    )
+    scheduler.add_job(
+        _auto_snapshot_daily,
+        CronTrigger(day_of_week="mon-fri", hour="15", minute="8", timezone="Asia/Shanghai"),
+        id="chan_daily_snapshot",
         replace_existing=True,
     )
     scheduler.start()
@@ -252,13 +282,13 @@ async def api_save_trade(request: Request):
     pnl_amt = round((sp - bp) * sh, 2)
     with get_db() as conn:
         conn.execute(
-            """INSERT INTO trades (id, code, name, industry, market, buy_date, sell_date, buy_price, sell_price, shares, pnl_amount, pnl_pct, buy_signal, sell_signal, note)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+            """INSERT INTO trades (id, code, name, industry, market, buy_date, sell_date, buy_price, sell_price, shares, pnl_amount, pnl_pct, buy_signal, sell_signal, discipline, note)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET
                  code=excluded.code, name=excluded.name, industry=excluded.industry, market=excluded.market,
                  buy_date=excluded.buy_date, sell_date=excluded.sell_date, buy_price=excluded.buy_price, sell_price=excluded.sell_price,
                  shares=excluded.shares, pnl_amount=excluded.pnl_amount, pnl_pct=excluded.pnl_pct,
-                 buy_signal=excluded.buy_signal, sell_signal=excluded.sell_signal, note=excluded.note""",
+                 buy_signal=excluded.buy_signal, sell_signal=excluded.sell_signal, discipline=excluded.discipline, note=excluded.note""",
             (
                 tid,
                 code,
@@ -274,10 +304,61 @@ async def api_save_trade(request: Request):
                 pnl_pct,
                 str(t.get("buy_signal") or ""),
                 str(t.get("sell_signal") or ""),
+                str(t.get("discipline") or ""),
                 str(t.get("note") or ""),
             ),
         )
     return {"ok": True, "id": tid, "pnl_amount": pnl_amt, "pnl_pct": pnl_pct}
+
+
+@app.post("/api/snapshots/capture")
+async def api_capture_snapshots(request: Request):
+    if not is_authenticated(request):
+        return _unauth_json()
+    saved = await _auto_snapshot_daily()
+    return {"ok": True, "saved": saved}
+
+
+@app.get("/api/snapshots/track")
+async def api_track_snapshots(request: Request):
+    if not is_authenticated(request):
+        return _unauth_json()
+    with get_db() as conn:
+        rows = rows_to_dicts(
+            conn.execute(
+                "SELECT * FROM screen_snapshots ORDER BY snap_date DESC, score DESC LIMIT 300"
+            ).fetchall()
+        )
+    codes = list({r["code"] for r in rows})
+    quotes = await fetch_quotes_dict(codes, is_raw_symbol=False) if codes else {}
+    items = []
+    for r in rows:
+        q = quotes.get(r["code"]) or {}
+        cur_px = float(q.get("price") or 0)
+        ep = float(r.get("entry_price") or 0)
+        pnl_pct = round((cur_px / ep - 1.0) * 100.0, 2) if (ep > 0 and cur_px > 0) else 0.0
+        items.append({**r, "cur_price": cur_px, "pnl_pct": pnl_pct})
+
+    def _sum(sub: list[dict[str, Any]]) -> dict[str, Any]:
+        valid = [x for x in sub if x["cur_price"] > 0]
+        n = len(valid)
+        if not n:
+            return {"n": 0, "win_rate": 0.0, "avg_pnl": 0.0}
+        wins = sum(1 for x in valid if x["pnl_pct"] > 0)
+        return {
+            "n": n,
+            "win_rate": round(wins / n * 100.0, 1),
+            "avg_pnl": round(sum(x["pnl_pct"] for x in valid) / n, 2),
+        }
+
+    return {
+        "ok": True,
+        "items": items,
+        "summary": {
+            "all_80": _sum(items),
+            "top_85": _sum([x for x in items if (x.get("score") or 0) >= 85]),
+        },
+    }
 
 
 @app.delete("/api/trades/{tid}")

@@ -44,10 +44,25 @@ CREATE TABLE IF NOT EXISTS trades (
   pnl_pct REAL DEFAULT 0,
   buy_signal TEXT DEFAULT '',
   sell_signal TEXT DEFAULT '',
+  discipline TEXT DEFAULT '',
   note TEXT DEFAULT '',
   created_at TEXT DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_trades_sell_date ON trades(sell_date DESC);
+
+CREATE TABLE IF NOT EXISTS screen_snapshots (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  snap_date TEXT NOT NULL,
+  code TEXT NOT NULL,
+  name TEXT NOT NULL,
+  industry TEXT DEFAULT '',
+  buy_type TEXT DEFAULT '',
+  score INTEGER DEFAULT 0,
+  entry_price REAL DEFAULT 0,
+  created_at TEXT DEFAULT (datetime('now')),
+  UNIQUE(snap_date, code)
+);
+CREATE INDEX IF NOT EXISTS idx_snap_date ON screen_snapshots(snap_date DESC);
 
 CREATE TABLE IF NOT EXISTS settings (
   key TEXT PRIMARY KEY,
@@ -97,6 +112,9 @@ def rows_to_dicts(rows: list[sqlite3.Row]) -> list[dict[str, Any]]:
 def init_db() -> None:
     with get_db() as conn:
         conn.executescript(SCHEMA_SQL)
+        cols = {r["name"] for r in conn.execute("PRAGMA table_info(trades)").fetchall()}
+        if "discipline" not in cols:
+            conn.execute("ALTER TABLE trades ADD COLUMN discipline TEXT DEFAULT ''")
         # Auto-seed once from exported Cloudflare D1 JSON if DB is empty
         seeded = conn.execute("SELECT value_json FROM settings WHERE key = 'd1_seeded_v1'").fetchone()
         if not seeded and D1_SEED_PATH.exists():

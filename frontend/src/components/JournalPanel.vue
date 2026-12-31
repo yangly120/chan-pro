@@ -117,6 +117,83 @@
       </div>
     </div>
 
+    <!-- TradeZella-style PnL Calendar Heatmap + Discipline Diagnostics -->
+    <div v-if="trades.length" class="grid grid-cols-1 lg:grid-cols-12 gap-3">
+      <!-- Left: Monthly PnL Calendar -->
+      <div class="lg:col-span-7 bg-white dark:bg-[#0f172a] rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark">
+        <div class="flex items-center justify-between gap-2 mb-2.5">
+          <div>
+            <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100">🗓️ 实盘盈亏月历热力图</h3>
+            <p class="text-[11px] text-slate-400">按平仓日汇总每日净盈亏，本月合计 <b :class="calMonthTotal >= 0 ? 'text-up' : 'text-down'">{{ calMonthTotal >= 0 ? '+¥' : '-¥' }}{{ Math.abs(calMonthTotal).toFixed(0) }}</b>（{{ calMonthTrades }}笔）</p>
+          </div>
+          <div class="flex items-center gap-1 text-xs">
+            <button @click="shiftCalMonth(-1)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold">‹</button>
+            <span class="px-2 font-mono font-bold text-slate-700 dark:text-slate-200">{{ calYm }}</span>
+            <button @click="shiftCalMonth(1)" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 font-bold">›</button>
+          </div>
+        </div>
+        <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-semibold text-slate-400 mb-1">
+          <span>一</span><span>二</span><span>三</span><span>四</span><span>五</span><span>六</span><span>日</span>
+        </div>
+        <div class="grid grid-cols-7 gap-1">
+          <div
+            v-for="(cell, idx) in calCells"
+            :key="idx"
+            :title="cell.day ? (cell.count ? `${cell.date}：${cell.count}笔，净盈亏 ${cell.amt >= 0 ? '+' : ''}${cell.amt.toFixed(0)}元 (${cell.names})` : `${cell.date}：无平仓`) : ''"
+            :class="[
+              'h-12 rounded-lg p-1 flex flex-col justify-between border text-left transition',
+              !cell.day ? 'border-transparent bg-transparent' :
+              cell.count === 0 ? 'border-slate-100 dark:border-slate-800 bg-slate-50/50 dark:bg-slate-800/30' :
+              cell.amt >= 0 ? 'border-rose-200 dark:border-rose-900/60 bg-rose-50/90 dark:bg-rose-950/40' :
+              'border-emerald-200 dark:border-emerald-900/60 bg-emerald-50/90 dark:bg-emerald-950/40'
+            ]"
+          >
+            <div v-if="cell.day" class="flex items-center justify-between text-[10px]">
+              <span class="font-mono text-slate-500 dark:text-slate-400">{{ cell.day }}</span>
+              <span v-if="cell.count" class="text-[9px] text-slate-400">{{ cell.count }}笔</span>
+            </div>
+            <div v-if="cell.count" class="text-[10px] font-mono font-bold truncate" :class="cell.amt >= 0 ? 'text-up' : 'text-down'">
+              {{ cell.amt >= 0 ? '+' : '' }}{{ Math.round(cell.amt) }}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Right: Discipline Diagnostics -->
+      <div class="lg:col-span-5 bg-white dark:bg-[#0f172a] rounded-2xl p-3.5 border border-slate-200/80 dark:border-slate-800 shadow-card dark:shadow-card-dark flex flex-col justify-between">
+        <div>
+          <div class="flex items-center justify-between gap-2 mb-2.5">
+            <div>
+              <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100">🧠 执行纪律诊断（按纪律 vs 违纪）</h3>
+              <p class="text-[11px] text-slate-400">编辑交易可打纪律标签，量化“乱操作”的代价</p>
+            </div>
+          </div>
+          <div class="grid grid-cols-2 gap-2 mb-2.5">
+            <div class="p-2.5 rounded-xl bg-blue-50/70 dark:bg-blue-950/30 border border-blue-200/70 dark:border-blue-900/50">
+              <div class="text-[11px] font-semibold text-blue-700 dark:text-blue-300">✅ 按纪律执行</div>
+              <div class="text-sm font-extrabold font-mono mt-0.5" :class="disciplineSummary.goodAmt >= 0 ? 'text-up' : 'text-down'">
+                {{ disciplineSummary.goodCount ? `${disciplineSummary.goodAmt >= 0 ? '+¥' : '-¥'}${Math.abs(disciplineSummary.goodAmt).toFixed(0)}` : '--' }}
+              </div>
+              <div class="text-[10px] text-slate-500 mt-0.5">{{ disciplineSummary.goodCount }} 笔 · 胜率 {{ disciplineSummary.goodWr }}%</div>
+            </div>
+            <div class="p-2.5 rounded-xl bg-amber-50/70 dark:bg-amber-950/30 border border-amber-200/70 dark:border-amber-900/50">
+              <div class="text-[11px] font-semibold text-amber-700 dark:text-amber-300">⚠️ 违纪/情绪操作</div>
+              <div class="text-sm font-extrabold font-mono mt-0.5" :class="disciplineSummary.badAmt >= 0 ? 'text-up' : 'text-down'">
+                {{ disciplineSummary.badCount ? `${disciplineSummary.badAmt >= 0 ? '+¥' : '-¥'}${Math.abs(disciplineSummary.badAmt).toFixed(0)}` : '--' }}
+              </div>
+              <div class="text-[10px] text-slate-500 mt-0.5">{{ disciplineSummary.badCount }} 笔 · 胜率 {{ disciplineSummary.badWr }}%</div>
+            </div>
+          </div>
+          <div class="space-y-1.5 max-h-[155px] overflow-y-auto pr-1">
+            <div v-for="d in disciplineBreakdown" :key="d.label" class="flex items-center justify-between text-xs px-2.5 py-1.5 rounded-lg bg-slate-50 dark:bg-slate-800/60">
+              <span class="font-semibold text-slate-700 dark:text-slate-200">{{ d.label }} <span class="text-[10px] text-slate-400">({{ d.count }}笔)</span></span>
+              <span class="font-mono font-bold" :class="d.totalAmt >= 0 ? 'text-up' : 'text-down'">{{ d.totalAmt >= 0 ? '+' : '' }}{{ Math.round(d.totalAmt) }}元 · 胜{{ d.winRate.toFixed(0) }}%</span>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
     <!-- Inline Quick Trade Backfill Bar (Clean 2-col grid on mobile, inline flex on desktop) -->
     <div class="bg-white rounded-xl p-3 border border-[#e2e8f0] space-y-2">
       <div class="grid grid-cols-2 sm:flex sm:items-center gap-1.5 sm:flex-wrap text-xs">
@@ -140,6 +217,9 @@
         <input v-model.number="quick.shares" type="number" step="100" class="w-full sm:w-24 h-8 px-2 border border-[#e2e8f0] rounded-lg" placeholder="股数(1000)" />
         <select v-model="quick.sell_signal" class="w-full sm:w-auto h-8 px-2 border border-[#e2e8f0] rounded-lg bg-white">
           <option v-for="r in SELL_REASONS" :key="r" :value="r">{{ r }}</option>
+        </select>
+        <select v-model="quick.discipline" class="w-full sm:w-auto h-8 px-2 border border-[#e2e8f0] rounded-lg bg-white" title="执行纪律标签">
+          <option v-for="d in DISCIPLINE_TAGS" :key="d" :value="d">{{ d }}</option>
         </select>
         <input v-model="quick.buy_date" type="date" class="w-full sm:w-auto h-8 px-2 border border-[#e2e8f0] rounded-lg" title="买入日期" />
         <span class="hidden sm:inline text-slate-400">→</span>
@@ -230,11 +310,16 @@
               {{ t.shares ? `${fmtAmt(t.pnl_amount)} 元` : '--' }}
             </td>
             <td class="py-2.5 px-3 whitespace-nowrap">
-              <span v-if="t.sell_signal" class="px-2 py-0.5 rounded text-[11px] font-semibold" :class="t.sell_signal.includes('止损') ? 'bg-[#fef2f2] text-[#dc2626] border border-[#fecaca]' : t.sell_signal.includes('止盈') ? 'bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]' : 'bg-[#f1f5f9] text-[#475569] border border-[#cbd5e1]'">
-                {{ t.sell_signal }}
-              </span>
-              <span v-else-if="t.note" class="text-[11px] text-slate-500">{{ t.note }}</span>
-              <span v-else class="text-slate-300">--</span>
+              <div class="flex items-center gap-1 flex-wrap">
+                <span v-if="t.sell_signal" class="px-2 py-0.5 rounded text-[11px] font-semibold" :class="t.sell_signal.includes('止损') ? 'bg-[#fef2f2] text-[#dc2626] border border-[#fecaca]' : t.sell_signal.includes('止盈') ? 'bg-[#ecfdf5] text-[#047857] border border-[#a7f3d0]' : 'bg-[#f1f5f9] text-[#475569] border border-[#cbd5e1]'">
+                  {{ t.sell_signal }}
+                </span>
+                <span v-if="t.discipline" class="px-1.5 py-0.5 rounded text-[10px] font-semibold border" :class="t.discipline.includes('按纪律') || t.discipline.includes('精准') ? 'bg-blue-50 text-blue-700 border-blue-200' : 'bg-amber-50 text-amber-700 border-amber-200'">
+                  {{ t.discipline }}
+                </span>
+                <span v-else-if="!t.sell_signal && t.note" class="text-[11px] text-slate-500">{{ t.note }}</span>
+                <span v-else-if="!t.sell_signal" class="text-slate-300">--</span>
+              </div>
             </td>
             <td class="py-2.5 px-3 text-left whitespace-nowrap space-x-1 sticky right-0 z-10 bg-white shadow-[-6px_0_10px_-4px_rgba(15,23,42,0.08)]" @click.stop>
               <button @click="$emit('open-kline', t)" class="px-2.5 py-1 rounded-md bg-[#2563eb] text-white hover:bg-[#1d4ed8] font-semibold">📊 K线</button>
@@ -337,6 +422,13 @@
               <option v-for="r in SELL_REASONS" :key="r" :value="r">{{ r }}</option>
             </select>
           </div>
+          <div>
+            <label class="text-slate-500 block mb-1">执行纪律</label>
+            <select v-model="form.discipline" class="w-full border border-slate-300 rounded-lg px-2 py-1.5 bg-white">
+              <option value="">未标注</option>
+              <option v-for="d in DISCIPLINE_TAGS" :key="d" :value="d">{{ d }}</option>
+            </select>
+          </div>
           <div class="col-span-2">
             <label class="text-slate-500 block mb-1">复盘总结 / 笔记</label>
             <input v-model="form.note" class="w-full border border-slate-300 rounded-lg px-2.5 py-1.5" placeholder="记录执行纪律、卖点或教训" />
@@ -358,6 +450,7 @@ import { api, type TradeRecord } from '../services/api';
 import { calcTradingDays, fmtAmt, fmtPct, getBoardTag, todayStr } from '../utils/chan';
 
 const SELL_REASONS = ['顶背驰一卖', '顶背驰止盈', '峰值回撤止盈', '保本止盈', '-6%硬止损', '-8%硬止损', '破中枢止损', '日线破位止损', '3日未盈换股', '手动止盈', '手动止损', '调仓换股'];
+const DISCIPLINE_TAGS = ['✅ 按纪律执行', '🎯 精准止盈', '😅 提前卖飞', '🔥 冲动追高', '💀 死扛未止损'];
 
 const props = defineProps<{ trades: TradeRecord[]; dark?: boolean }>();
 const emit = defineEmits<{
@@ -382,6 +475,7 @@ const quick = reactive({
   buy_date: todayStr(),
   sell_date: todayStr(),
   sell_signal: '手动止盈',
+  discipline: '✅ 按纪律执行',
 });
 const quickHits = ref<any[]>([]);
 const showQuickDrop = ref(false);
@@ -435,6 +529,7 @@ async function submitQuickTrade() {
     sell_price: Number(quick.sell_price),
     shares: Number(quick.shares) || 0,
     sell_signal: quick.sell_signal,
+    discipline: quick.discipline,
   });
   Object.assign(quick, { code: '', name: '', industry: '', buy_price: undefined, sell_price: undefined, shares: undefined });
 }
@@ -632,6 +727,74 @@ onBeforeUnmount(() => {
 });
 
 const showModal = ref(false);
+// Monthly PnL Calendar state
+const calYm = ref(todayStr().slice(0, 7));
+function shiftCalMonth(delta: number) {
+  const [y, m] = calYm.value.split('-').map(Number);
+  const dt = new Date(y, m - 1 + delta, 1);
+  calYm.value = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}`;
+}
+const calCells = computed(() => {
+  const [y, m] = calYm.value.split('-').map(Number);
+  const first = new Date(y, m - 1, 1);
+  const daysInMonth = new Date(y, m, 0).getDate();
+  const startOffset = (first.getDay() + 6) % 7; // Mon=0..Sun=6
+  const dayMap: Record<string, { amt: number; count: number; names: string[] }> = {};
+  for (const t of props.trades) {
+    const d = String(t.sell_date || '').slice(0, 10);
+    if (!d.startsWith(calYm.value)) continue;
+    if (!dayMap[d]) dayMap[d] = { amt: 0, count: 0, names: [] };
+    dayMap[d].amt += Number(t.pnl_amount) || 0;
+    dayMap[d].count++;
+    dayMap[d].names.push(t.name);
+  }
+  const cells: Array<{ day: number; date: string; amt: number; count: number; names: string }> = [];
+  for (let i = 0; i < startOffset; i++) cells.push({ day: 0, date: '', amt: 0, count: 0, names: '' });
+  for (let d = 1; d <= daysInMonth; d++) {
+    const ds = `${calYm.value}-${String(d).padStart(2, '0')}`;
+    const info = dayMap[ds];
+    cells.push({ day: d, date: ds, amt: info?.amt || 0, count: info?.count || 0, names: info ? info.names.join('、') : '' });
+  }
+  return cells;
+});
+const calMonthTotal = computed(() => calCells.value.reduce((s, c) => s + c.amt, 0));
+const calMonthTrades = computed(() => calCells.value.reduce((s, c) => s + c.count, 0));
+
+// Discipline Diagnostics
+const disciplineBreakdown = computed(() => {
+  const mp: Record<string, { count: number; wins: number; totalAmt: number }> = {};
+  for (const t of props.trades) {
+    const key = (t.discipline || '').trim() || '未标注';
+    if (!mp[key]) mp[key] = { count: 0, wins: 0, totalAmt: 0 };
+    mp[key].count++;
+    if (t.pnl_pct > 0) mp[key].wins++;
+    mp[key].totalAmt += Number(t.pnl_amount) || 0;
+  }
+  return Object.entries(mp)
+    .map(([label, v]) => ({ label, count: v.count, winRate: v.count ? (v.wins / v.count) * 100 : 0, totalAmt: v.totalAmt }))
+    .sort((a, b) => b.count - a.count);
+});
+const disciplineSummary = computed(() => {
+  let goodCount = 0, goodWins = 0, goodAmt = 0, badCount = 0, badWins = 0, badAmt = 0;
+  for (const t of props.trades) {
+    const d = (t.discipline || '').trim();
+    if (!d) continue;
+    if (d.includes('按纪律') || d.includes('精准')) {
+      goodCount++;
+      if (t.pnl_pct > 0) goodWins++;
+      goodAmt += Number(t.pnl_amount) || 0;
+    } else {
+      badCount++;
+      if (t.pnl_pct > 0) badWins++;
+      badAmt += Number(t.pnl_amount) || 0;
+    }
+  }
+  return {
+    goodCount, goodAmt, goodWr: goodCount ? Math.round((goodWins / goodCount) * 100) : 0,
+    badCount, badAmt, badWr: badCount ? Math.round((badWins / badCount) * 100) : 0,
+  };
+});
+
 const form = reactive<Partial<TradeRecord>>({
   id: '',
   code: '',
@@ -643,14 +806,15 @@ const form = reactive<Partial<TradeRecord>>({
   shares: 1000,
   buy_signal: '',
   sell_signal: '',
+  discipline: '',
   note: '',
 });
 
 function openForm(t?: TradeRecord) {
   if (t) {
-    Object.assign(form, t);
+    Object.assign(form, { discipline: '', ...t });
   } else {
-    Object.assign(form, { id: '', code: '', name: '', buy_date: todayStr(), sell_date: todayStr(), buy_price: 0, sell_price: 0, shares: 1000, buy_signal: '', sell_signal: '', note: '' });
+    Object.assign(form, { id: '', code: '', name: '', buy_date: todayStr(), sell_date: todayStr(), buy_price: 0, sell_price: 0, shares: 1000, buy_signal: '', sell_signal: '', discipline: '✅ 按纪律执行', note: '' });
   }
   showModal.value = true;
 }

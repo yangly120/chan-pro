@@ -127,7 +127,14 @@
               ></span>
               <span>{{ thermo.text }}</span>
             </div>
-            <span v-if="lastUpdated" class="text-[10px] sm:text-[11px] font-normal opacity-75 num-tabular shrink-0">更新 {{ lastUpdated }}</span>
+            <div class="flex items-center gap-2 shrink-0">
+              <span v-if="marketMood.est_limit_up || marketMood.est_limit_down" class="hidden sm:inline-flex items-center gap-1.5 text-[11px] font-semibold px-2 py-0.5 rounded-full bg-white/70 dark:bg-slate-900/50 border border-current/15 num-tabular">
+                <span class="text-up">涨停 ~{{ marketMood.est_limit_up }}</span>
+                <span class="opacity-40">·</span>
+                <span class="text-down">跌停 ~{{ marketMood.est_limit_down }}</span>
+              </span>
+              <span v-if="lastUpdated" class="text-[10px] sm:text-[11px] font-normal opacity-75 num-tabular shrink-0">更新 {{ lastUpdated }}</span>
+            </div>
           </div>
 
           <!-- 5-Index Strip -->
@@ -594,8 +601,65 @@
               >
                 {{ screening ? `扫描中 (${screenProgressPct}%)` : '🚀 一键选股' }}
               </button>
+              <button
+                @click="captureTodaySnapshot"
+                class="px-2.5 py-1.5 rounded-lg bg-white border border-slate-200 text-slate-700 text-xs font-semibold hover:bg-slate-50"
+                title="保存今日 ≥80 分选股快照，用于未来持续追踪真实胜率"
+              >
+                📸 存快照
+              </button>
+              <button
+                @click="toggleSnapshotPanel"
+                :class="['px-2.5 py-1.5 rounded-lg border text-xs font-bold transition', showSnapPanel ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-indigo-200 text-indigo-700 hover:bg-indigo-50']"
+              >
+                📈 历史快照追踪
+              </button>
             </div>
             <div class="text-xs text-slate-500">{{ screenScopeText || '全市场行业缠论初筛 → 达标板块下全量个股买点扫描' }}</div>
+          </div>
+
+          <!-- Daily Snapshot Forward Tracker Panel -->
+          <div v-if="showSnapPanel" class="bg-white dark:bg-[#0f172a] rounded-xl p-3.5 border border-indigo-200 dark:border-indigo-900/60 space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+              <div>
+                <h3 class="text-xs font-bold text-slate-800 dark:text-slate-100">📈 V3.5 高分选股·实盘样本外自动追踪（每日 15:08 自动快照）</h3>
+                <p class="text-[11px] text-slate-400">零成本验证高分标的在未来真实行情里的涨跌表现</p>
+              </div>
+              <div class="flex items-center gap-2 text-xs num-tabular">
+                <span class="px-2.5 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-700 dark:text-rose-300 font-bold">
+                  ≥85分({{ snapSummary.top_85.n }}只)：胜率 {{ snapSummary.top_85.win_rate }}% · 均 {{ fmtPct(snapSummary.top_85.avg_pnl) }}
+                </span>
+                <span class="px-2.5 py-1 rounded-lg bg-blue-50 dark:bg-blue-950/40 text-blue-700 dark:text-blue-300 font-bold">
+                  ≥80分({{ snapSummary.all_80.n }}只)：胜率 {{ snapSummary.all_80.win_rate }}% · 均 {{ fmtPct(snapSummary.all_80.avg_pnl) }}
+                </span>
+              </div>
+            </div>
+            <div v-if="snapLoading" class="text-xs text-slate-400 py-4 text-center">正在拉取快照标的实时行情...</div>
+            <div v-else-if="!snapItems.length" class="text-xs text-slate-400 py-4 text-center">暂无历史快照，点上方「📸 存快照」立即记录今天的高分选股（工作日 15:08 也会自动存）。</div>
+            <div v-else class="max-h-60 overflow-y-auto border border-slate-100 dark:border-slate-800 rounded-lg">
+              <table class="w-full text-left border-collapse text-xs num-tabular">
+                <thead class="sticky top-0 bg-slate-50 dark:bg-slate-800 text-slate-500">
+                  <tr>
+                    <th class="py-1.5 px-2.5">快照日期</th>
+                    <th class="py-1.5 px-2.5">股票</th>
+                    <th class="py-1.5 px-2.5">买点 / 评分</th>
+                    <th class="py-1.5 px-2.5 text-right">入池价</th>
+                    <th class="py-1.5 px-2.5 text-right">现价</th>
+                    <th class="py-1.5 px-2.5 text-right">追踪涨跌</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 dark:divide-slate-800">
+                  <tr v-for="it in snapItems" :key="`${it.snap_date}_${it.code}`" @click="openStockKline({ code: it.code, name: it.name, industry: it.industry })" class="hover:bg-slate-50 dark:hover:bg-slate-800/50 cursor-pointer">
+                    <td class="py-1.5 px-2.5 text-slate-500">{{ it.snap_date }}</td>
+                    <td class="py-1.5 px-2.5 font-bold text-slate-800 dark:text-slate-100">{{ it.name }} <span class="font-normal text-slate-400">{{ it.code }}</span></td>
+                    <td class="py-1.5 px-2.5"><span class="text-blue-600 font-semibold">{{ it.buy_type }}</span> · <span class="font-bold">{{ it.score }}分</span></td>
+                    <td class="py-1.5 px-2.5 text-right">{{ Number(it.entry_price).toFixed(2) }}</td>
+                    <td class="py-1.5 px-2.5 text-right">{{ it.cur_price ? Number(it.cur_price).toFixed(2) : '--' }}</td>
+                    <td class="py-1.5 px-2.5 text-right font-bold" :class="it.pnl_pct >= 0 ? 'text-up' : 'text-down'">{{ fmtPct(it.pnl_pct) }}</td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
           </div>
 
           <!-- Visual Progress Bar (Matches chan-chrome-ext #screenProgress) -->
@@ -1202,6 +1266,43 @@ const indices = ref<any[]>([
   { symbol: 'sh000852', name: '中证1000', price: 0, pct_chg: 0 },
 ]);
 const thermo = reactive({ level: 'yellow' as 'green' | 'yellow' | 'red', text: '' });
+const marketMood = reactive({ up_pct: 50, est_limit_up: 0, est_limit_down: 0 });
+const showSnapPanel = ref(false);
+const snapLoading = ref(false);
+const snapItems = ref<any[]>([]);
+const snapSummary = reactive({
+  all_80: { n: 0, win_rate: 0, avg_pnl: 0 },
+  top_85: { n: 0, win_rate: 0, avg_pnl: 0 },
+});
+
+async function loadSnapshots() {
+  snapLoading.value = true;
+  try {
+    const res = await api.fetchSnapshotTrack();
+    if (res?.ok) {
+      snapItems.value = res.items || [];
+      if (res.summary?.all_80) Object.assign(snapSummary.all_80, res.summary.all_80);
+      if (res.summary?.top_85) Object.assign(snapSummary.top_85, res.summary.top_85);
+    }
+  } catch {} finally {
+    snapLoading.value = false;
+  }
+}
+
+async function toggleSnapshotPanel() {
+  showSnapPanel.value = !showSnapPanel.value;
+  if (showSnapPanel.value) await loadSnapshots();
+}
+
+async function captureTodaySnapshot() {
+  try {
+    const res = await api.captureSnapshots();
+    showToast(res.saved > 0 ? `📸 已保存今日 ${res.saved} 只 ≥80 分选股快照` : '当前暂无 ≥80 分选股结果，请先点一次「一键选股」');
+    if (showSnapPanel.value) await loadSnapshots();
+  } catch (e) {
+    showToast(e instanceof Error ? e.message : '快照保存失败');
+  }
+}
 
 // Quick stock search
 const quickQuery = ref('');
@@ -1494,6 +1595,11 @@ async function refreshMarketHeader() {
     if (ov?.thermo) {
       thermo.level = ov.thermo.level;
       thermo.text = ov.thermo.text;
+    }
+    if (ov?.mood) {
+      marketMood.up_pct = ov.mood.up_pct ?? 50;
+      marketMood.est_limit_up = ov.mood.est_limit_up ?? 0;
+      marketMood.est_limit_down = ov.mood.est_limit_down ?? 0;
     }
     if (ov?.updated_at) lastUpdated.value = ov.updated_at;
   } catch {}

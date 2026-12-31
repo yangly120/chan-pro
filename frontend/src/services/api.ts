@@ -256,6 +256,9 @@ export const api = {
       }>;
     }>(`/api/backtest/${encodeURIComponent(code)}?period=${period}&mode=${mode}&is_index=${isIndex}`),
   exportBackupJson: () => req<Record<string, unknown>>('/api/export'),
+  captureSnapshots: () => req<{ ok: boolean; saved: number }>('/api/snapshots/capture', { method: 'POST' }),
+  fetchSnapshotTrack: () =>
+    req<{ ok: boolean; items: any[]; summary: { all_80: { n: number; win_rate: number; avg_pnl: number }; top_85: { n: number; win_rate: number; avg_pnl: number } } }>('/api/snapshots/track'),
   logout: async () => {
     try {
       await fetch('/api/logout', { method: 'POST' });

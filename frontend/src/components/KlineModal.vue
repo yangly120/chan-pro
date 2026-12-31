@@ -25,6 +25,9 @@
               <span v-if="dailyTag" :class="['text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded border font-semibold', (dailyTag.includes('顶背驰') || dailyTag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ dailyTag }}</span>
               <span v-if="sectorTag" :class="['text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded', sectorTagClass(sectorTag)]">{{ sectorTag }}</span>
               <span v-for="wt in (analysis?.warn_tags || [])" :key="wt" class="text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">{{ String(wt).startsWith('⚠') ? wt : `⚠️${wt}` }}</span>
+              <span v-if="analysis?.div_info" :title="`MACD力度面积对比：前段 ${analysis.div_info.prev_area} → 当前 ${analysis.div_info.cur_area}`" class="text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded border font-semibold cursor-help" :class="analysis.div_info.type === '顶背驰' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'">
+                {{ analysis.div_info.type === '顶背驰' ? '📉' : '📈' }} {{ analysis.div_info.type }}力度-{{ analysis.div_info.shrink_pct }}%
+              </span>
               <span v-if="techScore" :title="scoreDetail || ''" :class="['inline-flex items-center justify-center min-w-[30px] sm:min-w-[34px] h-[20px] sm:h-[22px] px-1.5 sm:px-2 rounded-full text-[11px] sm:text-xs whitespace-nowrap cursor-help', scoreBadgeClass(techScore)]">{{ techScore }}</span>
             </span>
           </div>
@@ -71,6 +74,17 @@
             ]"
           >
             {{ inHold ? '✓ 已持仓' : '+ 持仓' }}
+          </button>
+          <button
+            v-if="stock"
+            @click="toggleDualMode"
+            :class="[
+              'hidden lg:inline-flex px-2.5 py-1 text-xs font-bold rounded-md border transition shrink-0',
+              dualMode ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' : 'bg-white border-[#e2e8f0] text-slate-700 hover:bg-slate-50',
+            ]"
+            title="区间套双周期同屏：左侧日线大级别 + 右侧30分/15分精细结构"
+          >
+            {{ dualMode ? '🪟 退出双屏' : '🪟 双周期同屏' }}
           </button>
           <button
             v-if="stock"
@@ -226,7 +240,15 @@
         <div v-if="errMsg" class="absolute inset-0 z-10 flex items-center justify-center text-red-500 text-sm px-4 text-center" :class="dark ? 'bg-[#0b1120]/90' : 'bg-white/90'">
           {{ errMsg }}
         </div>
-        <div ref="chartEl" class="w-full h-full"></div>
+        <div :class="dualMode ? 'w-full h-full grid grid-cols-2 gap-2' : 'w-full h-full'">
+          <div v-if="dualMode" class="relative h-full border-r border-slate-200 dark:border-slate-800 pr-1">
+            <div class="absolute top-1.5 left-2 z-20 text-[10px] font-bold px-2 py-0.5 rounded-full bg-indigo-50 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 pointer-events-none">
+              大级别 · 日线结构 {{ dualDayBadge ? `(${dualDayBadge})` : '' }}
+            </div>
+            <div ref="dayChartEl" class="w-full h-full"></div>
+          </div>
+          <div ref="chartEl" class="w-full h-full"></div>
+        </div>
       </div>
     </div>
   </div>
@@ -748,10 +770,115 @@ function handleKeydown(e: KeyboardEvent) {
   }
 }
 
+// Dual-Timeframe (区间套: Left Daily + Right m30/m15)
+const dualMode = ref(false);
+const dayChartEl = ref<HTMLDivElement | null>(null);
+const dualDayBadge = ref('');
+let dayChart: echarts.ECharts | null = null;
+
+function disposeDayChart() {
+  if (dayChart) {
+    dayChart.dispose();
+    dayChart = null;
+  }
+}
+
+async function renderDualDayChart() {
+  if (!dualMode.value || !props.stock) return;
+  try {
+    const res = await api.fetchKlineDetail(props.stock.code, 'day', props.stock.cost_price || 0, !!props.stock.isIndex, 160);
+    if (!res?.ok || !res.analysis?.chart) return;
+    const ch = res.analysis.chart;
+    dualDayBadge.value = res.analysis.sell_badge || '';
+    await nextTick();
+    if (!dayChartEl.value) return;
+    disposeDayChart();
+    const isDk = Boolean(props.dark);
+    dayChart = echarts.init(dayChartEl.value);
+    const zsBoxes = Array.isArray(ch.zs_boxes) ? ch.zs_boxes : [];
+    const zsAreas = zsBoxes.map((zb: any) => [
+      {
+        xAxis: zb.start_date,
+        yAxis: zb.zd,
+        itemStyle: { color: isDk ? 'rgba(59,130,246,0.18)' : 'rgba(37,99,235,0.11)', borderColor: isDk ? '#60a5fa' : '#2563eb', borderWidth: 1.4, borderType: 'dashed' },
+      },
+      { xAxis: zb.end_date, yAxis: zb.zg },
+    ]);
+    dayChart.setOption({
+      animation: false,
+      backgroundColor: isDk ? '#0b1120' : '#ffffff',
+      tooltip: { trigger: 'axis', axisPointer: { type: 'cross' } },
+      axisPointer: { link: [{ xAxisIndex: 'all' }] },
+      grid: [
+        { left: '8%', right: '3%', top: '8%', height: '58%' },
+        { left: '8%', right: '3%', top: '72%', height: '20%' },
+      ],
+      xAxis: [
+        { type: 'category', data: ch.dates, boundaryGap: true, axisLine: { lineStyle: { color: isDk ? '#334155' : '#cbd5e1' } }, axisLabel: { show: false } },
+        { type: 'category', gridIndex: 1, data: ch.dates, boundaryGap: true, axisLine: { lineStyle: { color: isDk ? '#334155' : '#cbd5e1' } }, axisLabel: { color: isDk ? '#94a3b8' : '#64748b', fontSize: 10 } },
+      ],
+      yAxis: [
+        { scale: true, splitLine: { lineStyle: { color: isDk ? '#1e293b' : '#f1f5f9' } }, axisLabel: { color: isDk ? '#94a3b8' : '#64748b', fontSize: 10 } },
+        { scale: true, gridIndex: 1, splitNumber: 2, splitLine: { show: false }, axisLabel: { show: false } },
+      ],
+      dataZoom: [
+        { type: 'inside', xAxisIndex: [0, 1], start: 35, end: 100 },
+      ],
+      series: [
+        {
+          name: '日K',
+          type: 'candlestick',
+          data: ch.ohlc,
+          itemStyle: { color: '#ef4444', color0: '#10b981', borderColor: '#ef4444', borderColor0: '#10b981' },
+          markArea: { silent: true, data: zsAreas },
+        },
+        {
+          name: '笔',
+          type: 'line',
+          data: ch.stroke_points || [],
+          smooth: false,
+          symbol: 'circle',
+          symbolSize: 4,
+          lineStyle: { color: '#f97316', width: 1.8, type: 'dashed' },
+          itemStyle: { color: '#f97316' },
+        },
+        {
+          name: 'MACD',
+          type: 'bar',
+          xAxisIndex: 1,
+          yAxisIndex: 1,
+          data: (ch.hist || []).map((v: number) => ({ value: v, itemStyle: { color: v >= 0 ? '#ef4444' : '#10b981' } })),
+        },
+        { name: 'DIF', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: ch.dif || [], symbol: 'none', lineStyle: { color: '#2563eb', width: 1.2 } },
+        { name: 'DEA', type: 'line', xAxisIndex: 1, yAxisIndex: 1, data: ch.dea || [], symbol: 'none', lineStyle: { color: '#f59e0b', width: 1.2 } },
+      ],
+    });
+  } catch {}
+}
+
+async function toggleDualMode() {
+  dualMode.value = !dualMode.value;
+  await nextTick();
+  if (dualMode.value) {
+    if (curPeriod.value === 'day') {
+      curPeriod.value = 'm30';
+      await loadAndRender();
+    }
+    await renderDualDayChart();
+    setTimeout(() => { handleResize(); dayChart?.resize(); }, 60);
+  } else {
+    disposeDayChart();
+    setTimeout(() => handleResize(), 60);
+  }
+}
+
 watch(
   () => props.dark,
   () => {
-    if (props.visible && props.stock) loadAndRender();
+    if (props.visible && props.stock) {
+      loadAndRender();
+      if (dualMode.value) renderDualDayChart();
+    }
   }
 );
 
@@ -770,6 +897,7 @@ watch(
       btShowList.value = false;
       btError.value = '';
       loadAndRender();
+      if (dualMode.value) renderDualDayChart();
       if (!wasVis) {
         if (!pushedHistory) {
           try { history.pushState({ klineModal: true }, ''); pushedHistory = true; } catch {}
@@ -785,6 +913,7 @@ watch(
       window.removeEventListener('keydown', handleKeydown);
       window.removeEventListener('popstate', handlePopstate);
       chartEl.value?.removeEventListener('wheel', handleChartWheel);
+      disposeDayChart();
       disposeChart();
     }
   }
@@ -796,6 +925,7 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown);
   window.removeEventListener('popstate', handlePopstate);
   chartEl.value?.removeEventListener('wheel', handleChartWheel);
+  disposeDayChart();
   disposeChart();
 });
 </script>
