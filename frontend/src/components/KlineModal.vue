@@ -25,8 +25,8 @@
               <span v-if="dailyTag" :class="['text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded border font-semibold', (dailyTag.includes('顶背驰') || dailyTag.includes('破位')) ? 'bg-[#fef2f2] text-[#dc2626] border-[#fecaca] font-bold' : 'bg-[#f0fdf4] text-[#15803d] border-[#bbf7d0]']">{{ dailyTag }}</span>
               <span v-if="sectorTag" :class="['text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded', sectorTagClass(sectorTag)]">{{ sectorTag }}</span>
               <span v-for="wt in (analysis?.warn_tags || [])" :key="wt" class="text-[10px] sm:text-[11px] px-1.5 py-0.5 rounded bg-[#fff7ed] text-[#c2410c] border border-[#fed7aa] font-semibold">{{ String(wt).startsWith('⚠') ? wt : `⚠️${wt}` }}</span>
-              <span v-if="analysis?.div_info" :title="`MACD力度面积对比：前段 ${analysis.div_info.prev_area} → 当前 ${analysis.div_info.cur_area}`" class="text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded border font-semibold cursor-help" :class="analysis.div_info.type === '顶背驰' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'">
-                {{ analysis.div_info.type === '顶背驰' ? '📉' : '📈' }} {{ analysis.div_info.type }}力度-{{ analysis.div_info.shrink_pct }}%
+              <span v-if="analysis?.div_info" :title="`MACD动能面积对比：前段 ${analysis.div_info.prev_area} → 当前 ${analysis.div_info.cur_area}（衰减 ${analysis.div_info.shrink_pct}%）`" class="text-[10px] sm:text-[11px] px-1.5 sm:px-2 py-0.5 rounded border font-semibold cursor-help" :class="analysis.div_info.type === '顶背驰' ? 'bg-rose-50 text-rose-700 border-rose-200' : 'bg-emerald-50 text-emerald-700 border-emerald-200'">
+                {{ analysis.div_info.type === '顶背驰' ? `📉 顶背驰·涨势衰减 ${analysis.div_info.shrink_pct}%` : `📈 底背驰·跌势衰竭 ${analysis.div_info.shrink_pct}%` }}
               </span>
               <span v-if="techScore" :title="scoreDetail || ''" :class="['inline-flex items-center justify-center min-w-[30px] sm:min-w-[34px] h-[20px] sm:h-[22px] px-1.5 sm:px-2 rounded-full text-[11px] sm:text-xs whitespace-nowrap cursor-help', scoreBadgeClass(techScore)]">{{ techScore }}</span>
             </span>
