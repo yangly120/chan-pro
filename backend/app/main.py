@@ -46,7 +46,7 @@ from .market import (
     get_market_overview,
     search_stocks_local,
 )
-from .monitor import run_intraday_monitor
+from .monitor import is_ashare_trading_day, run_intraday_monitor
 from .notify import send_push_notification
 from .screener import get_latest_screen, get_screen_job, start_screen_job
 
@@ -56,6 +56,8 @@ _ai_jobs: dict[str, dict[str, Any]] = {}
 
 async def _auto_snapshot_daily() -> int:
     """Auto-save today's >=80 score screener hits into screen_snapshots for forward tracking."""
+    if not await is_ashare_trading_day():
+        return 0
     latest = get_latest_screen("m30")
     stocks = (latest or {}).get("stocks") or []
     today = (datetime.now(timezone.utc) + timedelta(hours=8)).strftime("%Y-%m-%d")

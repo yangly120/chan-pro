@@ -11,12 +11,47 @@ from .db import get_alert_config, get_db, prune_alert_logs, rows_to_dicts
 from .notify import send_push_notification
 
 
+_trading_day_cache: dict[str, Any] = {"date": "", "is_open": False, "ts": 0.0}
+
+
 def is_cst_trading_window(now: datetime | None = None) -> bool:
     dt = (now or datetime.now(timezone.utc)) + timedelta(hours=8)
     if dt.weekday() >= 5:
         return False
     hhmm = dt.hour * 100 + dt.minute
     return (930 <= hhmm <= 1132) or (1300 <= hhmm <= 1502)
+
+
+async def is_ashare_trading_day(client: httpx.AsyncClient | None = None) -> bool:
+    """Verify A-shares are actually open today via sh000001 live tick date (handles all holidays permanently)."""
+    now_utc = datetime.now(timezone.utc)
+    dt_cst = now_utc + timedelta(hours=8)
+    if dt_cst.weekday() >= 5:
+        return False
+    today_ymd = dt_cst.strftime("%Y%m%d")
+    now_ts = now_utc.timestamp()
+
+    # Once confirmed open today, cache for the rest of the day; if closed, re-check at most every 5 min
+    if _trading_day_cache["date"] == today_ymd:
+        if _trading_day_cache["is_open"] or (now_ts - float(_trading_day_cache["ts"]) < 300.0):
+            return bool(_trading_day_cache["is_open"])
+
+    try:
+        if client is not None:
+            res = await client.get("https://qt.gtimg.cn/q=sh000001", timeout=6.0)
+        else:
+            async with httpx.AsyncClient(timeout=6.0) as tmp_client:
+                res = await tmp_client.get("https://qt.gtimg.cn/q=sh000001")
+        if res.is_success:
+            txt = res.content.decode("gbk", errors="ignore")
+            parts = txt.split("~")
+            tick_ymd = parts[30][:8] if len(parts) > 30 else ""
+            is_open = tick_ymd == today_ymd
+            _trading_day_cache.update({"date": today_ymd, "is_open": is_open, "ts": now_ts})
+            return is_open
+    except Exception:
+        pass
+    return False
 
 
 def to_symbol(code: str, market: str = "") -> str:
@@ -463,6 +498,8 @@ async def run_intraday_monitor(force: bool = False) -> dict[str, Any]:
         return {"checked": 0, "alerts": 0, "skippedReason": "alert_disabled", "details": []}
     if not force and not is_cst_trading_window():
         return {"checked": 0, "alerts": 0, "skippedReason": "outside_trading_hours", "details": []}
+    if not force and not await is_ashare_trading_day():
+        return {"checked": 0, "alerts": 0, "skippedReason": "market_holiday_closed", "details": []}
 
     with get_db() as conn:
         holdings = rows_to_dicts(conn.execute("SELECT * FROM holdings ORDER BY updated_at DESC").fetchall())
